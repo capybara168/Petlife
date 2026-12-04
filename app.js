@@ -57,33 +57,121 @@ function age(birthday) {
 const money = (n) => (n ? `$${Number(n).toLocaleString()}` : '—');
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
+/* ---------- 圖示（Lucide 風格線條圖示，ISC 授權；內嵌 SVG，不依賴外部 CDN） ---------- */
+const ICONS = {
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  pin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
+  bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+  paw: '<circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/>',
+  stethoscope: '<path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/>',
+  scissors: '<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>',
+  calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  calendarCheck: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  siren: '<path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1"/><path d="M18.5 4.5 18 5"/><path d="M2 12h1"/><path d="M12 2v1"/><path d="m4.929 4.929.707.707"/><path d="M12 12v6"/>',
+  bed: '<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>',
+  utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+  trees: '<path d="M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z"/><path d="M7 16v6"/><path d="M13 19v3"/><path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5"/>',
+  bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  heartPulse: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>',
+  phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  navigation: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
+  locate: '<line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  searchX: '<path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  rotate: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
+  walk: '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/>',
+  bike: '<circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/>',
+  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  sort: '<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  printer: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+  syringe: '<path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/><path d="m14 4 6 6"/>',
+  pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
+  trend: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  alarm: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/><path d="M6.38 18.7 4 21"/><path d="M17.64 18.67 20 21"/>',
+  repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  checkSquare: '<path d="M21 10.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.5"/><path d="m9 11 3 3L22 4"/>',
+  square: '<rect width="18" height="18" x="3" y="3" rx="2"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  key: '<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+  crown: '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',
+  note: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  flask: '<path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
+  grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+  chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+  arrowLeft: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  clipboard: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+  loader: '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+  door: '<path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  bone: '<path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z"/>',
+  droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  ruler: '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>',
+  dog: '<path d="M11.25 16.25h1.5L12 17z"/><path d="M16 14v.5"/><path d="M4.42 11.247A13.152 13.152 0 0 0 4 14.556C4 18.728 7.582 21 12 21s8-2.272 8-6.444a11.702 11.702 0 0 0-.493-3.309"/><path d="M8 14v.5"/><path d="M8.5 8.5c-.384 1.05-1.083 2.028-2.344 2.5-1.931.722-3.576-.297-3.656-1-.113-.994 1.177-6.53 4-7 1.923-.321 3.651.845 3.651 2.235A7.497 7.497 0 0 1 14 5.277c0-1.39 1.844-2.598 3.767-2.277 2.823.47 4.113 6.006 4 7-.08.703-1.725 1.722-3.656 1-1.261-.472-1.855-1.45-2.239-2.5"/>',
+  cat: '<path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17l-.75-.75Z"/>',
+  rabbit: '<path d="M13 16a3 3 0 0 1 2.24 5"/><path d="M18 12h.01"/><path d="M18 21h-8a4 4 0 0 1-4-4 7 7 0 0 1 7-7h.2L9.6 6.4a1 1 0 1 1 2.8-2.8L15.8 7h.2c3.3 0 6 2.7 6 6v1a2 2 0 0 1-2 2h-1a3 3 0 0 0-3 3"/><path d="M20 8.54V4a2 2 0 1 0-4 0v3"/><path d="M7.612 12.524a3 3 0 1 0-1.6 4.3"/>',
+  bird: '<path d="M16 7h.01"/><path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"/><path d="m20 7 2 .5-2 .5"/><path d="M10 18v3"/><path d="M14 17.75V21"/><path d="M7 18a6 6 0 0 0 3.84-10.61"/>',
+  sync: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
+  lightbulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+};
+/** 回傳內嵌 SVG 圖示；extra 可加 'fill'（實心）或 'spin'（旋轉） */
+const ic = (name, size = 18, extra = '') => `<svg class="i ${extra}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name] || ICONS.pin}</svg>`;
+/* 舊資料（通知標題、動態）裡可能存有 Emoji，顯示時統一移除 */
+const noEmoji = (s) => String(s ?? '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}️‍⃣]/gu, '').replace(/^\s+/, '').replace(/\s{2,}/g, ' ');
+
 /* ---------- 常數 ---------- */
-const SPECIES = { 狗: '🐕', 貓: '🐈', 兔: '🐇', 鳥: '🦜', 鼠: '🐹', 其他: '🐾' };
+const SPECIES = { 狗: 'dog', 貓: 'cat', 兔: 'rabbit', 鳥: 'bird', 鼠: 'paw', 其他: 'paw' };
 const PET_COLORS = ['#ffe0b2', '#c8e6c9', '#e1bee7', '#ffcdd2', '#bbdefb', '#fff9c4'];
 const MED_TYPES = ['看診', '疫苗', '驅蟲', '健康檢查', '回診追蹤', '手術', '牙科', '用藥', '其他'];
 const GROOM_TYPES = ['洗澡', '美容剪毛', '修毛', '剪指甲', '清耳朵', '刷牙', '擠肛門腺', 'SPA', '其他'];
 const REPEAT = { none: '不重複', daily: '每天', weekly: '每週', monthly: '每月', yearly: '每年' };
 const APPT_STATUS = { pending: ['待確認', 'orange'], confirmed: ['已確認', 'green'], done: ['已完成', ''], cancelled: ['已取消', 'red'] };
-const MEMBER_EMOJI = ['👩', '👨', '👦', '👧', '👵', '👴', '🧑'];
 const MEMBER_COLORS = ['#ffe0b2', '#c8e6c9', '#e1bee7', '#bbdefb', '#ffcdd2', '#fff9c4'];
-const KIND_COLOR = { med: '#e53935', groom: '#fb8c00', appt: '#1e88e5', rem: '#43a047' };
+// 與智慧地圖分類共用 Pastel 色系：醫療＝珊瑚紅、美容＝奶茶棕、預約＝天空藍、日常照護＝鼠尾草綠
+const KIND_COLOR = { med: '#E98282', groom: '#D9A36C', appt: '#76A9D4', rem: '#79B99A' };
 
 const NAV = [
   ['主要功能'],
-  ['home', '🏠', '首頁'],
-  ['map', '📍', '智慧地圖'],
-  ['notifications', '🔔', '通知提醒'],
+  ['home', 'home', '首頁'],
+  ['map', 'map', '智慧地圖'],
+  ['notifications', 'bell', '通知提醒'],
   ['照護管理'],
-  ['pets', '🐶', '寵物檔案'],
-  ['medical', '🩺', '醫療紀錄'],
-  ['grooming', '✂️', '美容照護'],
-  ['appointments', '📅', '診所預約'],
+  ['pets', 'paw', '寵物檔案'],
+  ['medical', 'stethoscope', '醫療紀錄'],
+  ['grooming', 'scissors', '美容照護'],
+  ['appointments', 'calendar', '診所預約'],
   ['家庭與帳號'],
-  ['family', '👨‍👩‍👧', '家庭共同管理'],
-  ['me', '👤', '我的'],
-  ['settings', '⚙️', '設定'],
+  ['family', 'users', '家庭共同管理'],
+  ['me', 'user', '我的'],
+  ['settings', 'settings', '設定'],
 ];
-const TAB_NAV = [['home', '🏠', '首頁'], ['map', '📍', '地圖'], ['notifications', '🔔', '通知'], ['me', '👤', '我的']];
+const TAB_NAV = [['home', 'home', '首頁'], ['map', 'map', '地圖'], ['notifications', 'bell', '通知'], ['me', 'user', '我的']];
 const TITLES = { home: 'PetLife+', map: '智慧地圖', notifications: '通知提醒', pets: '寵物檔案', pet: '寵物檔案', medical: '醫療紀錄', grooming: '美容照護', appointments: '診所預約', family: '家庭共同管理', me: '我的', settings: '設定' };
 
 /* =====================================================================
@@ -95,9 +183,9 @@ const SESSION = 'petlife.session';
 
 function seed() {
   const members = [
-    { id: 'm1', name: '媽媽', email: 'mom@petlife.demo', password: '1234', phone: '0912-345-678', role: '管理員', emoji: '👩', color: MEMBER_COLORS[0] },
-    { id: 'm2', name: '爸爸', email: 'dad@petlife.demo', password: '1234', phone: '0922-111-222', role: '成員', emoji: '👨', color: MEMBER_COLORS[1] },
-    { id: 'm3', name: '小雯', email: 'wen@petlife.demo', password: '1234', phone: '0933-555-666', role: '成員', emoji: '👧', color: MEMBER_COLORS[2] },
+    { id: 'm1', name: '媽媽', email: 'mom@petlife.demo', password: '1234', phone: '0912-345-678', role: '管理員', color: MEMBER_COLORS[0] },
+    { id: 'm2', name: '爸爸', email: 'dad@petlife.demo', password: '1234', phone: '0922-111-222', role: '成員', color: MEMBER_COLORS[1] },
+    { id: 'm3', name: '小雯', email: 'wen@petlife.demo', password: '1234', phone: '0933-555-666', role: '成員', color: MEMBER_COLORS[2] },
   ];
   const now = Date.now();
   const L = (name, type, addr, lat, lng, phone) => ({ placeKey: 'demo:' + name, place: name, placeType: type, addr, lat, lng, phone });
@@ -135,8 +223,8 @@ function seed() {
       { id: uid(), petId: 'p1', title: '飯後餵益生菌', kind: 'med', due: localISO(new Date(now - 36e5)), repeat: 'none', done: false, notified: true, note: '' },
     ],
     notifications: [
-      { id: uid(), ts: now - 36e5, title: '⏰ 豆豆：飯後餵益生菌', body: '提醒時間已到', read: false },
-      { id: uid(), ts: now - 36e5 * 20, title: '📅 預約成功', body: '汪星人美容沙龍已確認豆豆的洗澡與修毛預約', read: true },
+      { id: uid(), ts: now - 36e5, title: '豆豆：飯後餵益生菌', body: '提醒時間已到', read: false },
+      { id: uid(), ts: now - 36e5 * 20, title: '預約成功', body: '汪星人美容沙龍已確認豆豆的洗澡與修毛預約', read: true },
     ],
     favorites: [],
     activity: [
@@ -159,9 +247,9 @@ function meId() {
   return db.family.members.some((m) => m.id === id) ? id : null;
 }
 const me = () => member(meId());
-const member = (id) => db.family.members.find((m) => m.id === id) || { name: '已離開的成員', emoji: '👤', color: '#ddd', role: '' };
+const member = (id) => db.family.members.find((m) => m.id === id) || { name: '已離開的成員', color: '#e4e4e4', role: '', gone: true };
 const pet = (id) => db.pets.find((p) => p.id === id) || { name: '（已刪除）', species: '其他', color: '#eee' };
-const petEmoji = (p) => SPECIES[p.species] || '🐾';
+const petIcon = (p, size = 16) => ic(SPECIES[p.species] || 'paw', size);
 const isAdmin = () => me().role === '管理員';
 
 function save(activityText, rerender = true) {
@@ -179,7 +267,7 @@ window.addEventListener('storage', (e) => {
   try {
     db = JSON.parse(e.newValue);
     const latest = db.activity[0];
-    if (latest && db.updatedBy !== meId() && Date.now() - latest.ts < 5000) toast(`🔄 ${member(latest.userId).name}${latest.text}`);
+    if (latest && db.updatedBy !== meId() && Date.now() - latest.ts < 5000) toast(`${member(latest.userId).name}${latest.text}`, 'sync');
     if (!meId()) { render(); return; }
     if (currentRoute() === 'map' && MP) { renderChrome(); renderMapAll(); } else render();
   } catch (err) { /* ignore */ }
@@ -190,14 +278,17 @@ window.addEventListener('storage', (e) => {
  * ===================================================================== */
 function toast(msg, cls = '') {
   const t = document.createElement('div');
-  t.className = 'toast ' + cls; t.textContent = msg;
+  t.className = 'toast ' + cls;
+  const icon = { notify: 'bell', sync: 'sync' }[cls] || (/失敗|錯誤|無法|拒絕|不支援/.test(msg) ? 'alert' : /成功|已|歡迎/.test(msg) ? 'check' : 'info');
+  t.innerHTML = `${ic(icon, 17)}<span></span>`; t.lastChild.textContent = noEmoji(msg);
   $('#toasts').appendChild(t);
   setTimeout(() => t.remove(), 4800);
 }
-const avatarHtml = (p, cls = '') => `<div class="avatar ${cls}" style="background:${p.color}">${petEmoji(p)}</div>`;
-const memberAvatar = (m, cls = '') => `<div class="avatar ${cls}" style="background:${m.color}">${m.emoji}</div>`;
-const petOptions = () => db.pets.map((p) => [p.id, `${petEmoji(p)} ${p.name}`]);
-const starStr = (r) => (r == null ? '' : `★ ${Number(r).toFixed(1)}`);
+const avatarHtml = (p, cls = '') => `<div class="avatar pet ${cls}" style="background:${p.color}">${petIcon(p)}</div>`;
+// 家庭成員頭像：以稱呼的第一個字呈現（取代 Emoji 頭像）
+const memberAvatar = (m, cls = '') => `<div class="avatar member ${cls}" style="background:${m.color}">${m.gone ? ic('user', 16) : esc(String(m.name || '?').trim().slice(0, 1))}</div>`;
+const petOptions = () => db.pets.map((p) => [p.id, p.name]);
+const starStr = (r) => (r == null ? '' : `${ic('star', 13, 'fill')} ${Number(r).toFixed(1)}`);
 
 /* ---------- 通用表單 Dialog ---------- */
 let formHandlers = null;
@@ -220,9 +311,9 @@ function fieldHtml(f, v) {
 function openForm({ title, fields, data = {}, submitText = '儲存', onSubmit, onDelete }) {
   const dlg = $('#dlg');
   dlg.innerHTML = `<form class="form" id="dlg-form">
-    <header><h3>${esc(title)}</h3><button type="button" class="icon-btn" data-close>✕</button></header>
+    <header><h3>${esc(title)}</h3><button type="button" class="icon-btn" data-close aria-label="關閉">${ic('x', 20)}</button></header>
     <div class="form-body">${fields.map((f) => fieldHtml(f, data[f.name])).join('')}</div>
-    <footer>${onDelete ? '<button type="button" class="btn ghost danger" data-del>🗑 刪除</button>' : ''}<span class="spacer"></span>
+    <footer>${onDelete ? `<button type="button" class="btn ghost danger" data-del>${ic('trash', 16)}刪除</button>` : ''}<span class="spacer"></span>
       <button type="button" class="btn ghost" data-close>取消</button><button class="btn primary" type="submit">${esc(submitText)}</button></footer>
   </form>`;
   formHandlers = { fields, onSubmit, onDelete };
@@ -257,11 +348,11 @@ function viewAuth() {
   const isLogin = authUi.mode === 'login';
   return `<div class="auth-wrap">
     <div class="auth-hero">
-      <div class="row" style="gap:12px"><span class="logo" style="background:rgba(255,255,255,.2);width:52px;height:52px;font-size:28px">🐾</span><h1>PetLife+</h1></div>
+      <div class="row" style="gap:12px"><span class="logo" style="background:rgba(255,255,255,.2);width:52px;height:52px">${ic('paw', 28)}</span><h1>PetLife+</h1></div>
       <p>智慧寵物生活管理系統 —— 以「智慧地圖整合服務」為核心，一個 APP 完成醫療管理、美容照護與生活資訊查詢。</p>
-      <div class="feat"><span>🩺</span>寵物健康與美容照護管理</div>
-      <div class="feat"><span>📍</span>智慧地圖：動物醫院、24H 急診、美容、友善場所</div>
-      <div class="feat"><span>👨‍👩‍👧</span>家庭共同管理，資訊即時同步</div>
+      <div class="feat"><span>${ic('stethoscope', 20)}</span>寵物健康與美容照護管理</div>
+      <div class="feat"><span>${ic('map', 20)}</span>智慧地圖：動物醫院、24 小時醫院、美容、友善場所</div>
+      <div class="feat"><span>${ic('users', 20)}</span>家庭共同管理，資訊即時同步</div>
     </div>
     <div class="auth-form">
       <div class="card">
@@ -288,19 +379,19 @@ function viewAuth() {
 function setSession(id) { store.set(SESSION, id); store.set(SESSION, id, sessionStorage); }
 function doLogin(fd) {
   const m = db.family.members.find((x) => x.email.toLowerCase() === String(fd.get('email')).toLowerCase() && x.password === fd.get('password'));
-  if (!m) return toast('❌ 帳號或密碼錯誤');
+  if (!m) return toast('帳號或密碼錯誤');
   setSession(m.id); toast(`歡迎回來，${m.name}！`); location.hash = '#/home'; render();
 }
 function doRegister(fd) {
   const name = fd.get('name').trim(), email = fd.get('email').trim(), password = fd.get('password'), code = fd.get('code').trim().toUpperCase();
   if (db.family.members.some((x) => x.email.toLowerCase() === email.toLowerCase()) && code) return toast('此電子郵件已註冊');
   if (code) {
-    if (code !== db.family.code) return toast('❌ 邀請碼錯誤');
-    const m = { id: uid(), name, email, password, phone: '', role: '成員', emoji: '🧑', color: MEMBER_COLORS[db.family.members.length % MEMBER_COLORS.length] };
-    db.family.members.push(m); setSession(m.id); save('透過邀請碼加入了家庭 🎉', false);
+    if (code !== db.family.code) return toast('邀請碼錯誤');
+    const m = { id: uid(), name, email, password, phone: '', role: '成員', color: MEMBER_COLORS[db.family.members.length % MEMBER_COLORS.length] };
+    db.family.members.push(m); setSession(m.id); save('透過邀請碼加入了家庭', false);
   } else {
     if (!confirm('建立新家庭會清除目前的示範資料，確定嗎？')) return;
-    const m = { id: uid(), name, email, password, phone: '', role: '管理員', emoji: '🧑', color: MEMBER_COLORS[0] };
+    const m = { id: uid(), name, email, password, phone: '', role: '管理員', color: MEMBER_COLORS[0] };
     db = { version: 2, family: { id: uid(), name: `${name}的家`, code: genCode(), members: [m] }, pets: [], medical: [], grooming: [], appointments: [], reminders: [], notifications: [], favorites: [], activity: [], updatedAt: Date.now() };
     setSession(m.id); save('建立了家庭群組', false);
   }
@@ -316,12 +407,12 @@ const currentRoute = () => (location.hash.split('/')[1] || 'home');
 
 function renderChrome() {
   const r = currentRoute(); const navKey = r === 'pet' ? 'pets' : r;
-  $('#side-nav').innerHTML = NAV.map(([k, i, l]) => (i ? `<a href="#/${k}" class="${navKey === k ? 'active' : ''}"><span class="ico">${i}</span>${l}</a>` : `<div class="grp">${k}</div>`)).join('');
+  $('#side-nav').innerHTML = NAV.map(([k, i, l]) => (i ? `<a href="#/${k}" class="${navKey === k ? 'active' : ''}"><span class="ico">${ic(i, 19)}</span>${l}</a>` : `<div class="grp">${k}</div>`)).join('');
   const due = dueReminders().length + unreadCount();
-  $('#tabbar').innerHTML = TAB_NAV.map(([k, i, l]) => `<a href="#/${k}" class="${navKey === k || (k === 'me' && ['me', 'family', 'settings', 'pets', 'pet'].includes(navKey)) ? 'active' : ''}"><span class="ico">${i}</span>${l}${k === 'notifications' && due ? `<span class="badge">${due}</span>` : ''}</a>`).join('');
+  $('#tabbar').innerHTML = TAB_NAV.map(([k, i, l]) => `<a href="#/${k}" class="${navKey === k || (k === 'me' && ['me', 'family', 'settings', 'pets', 'pet'].includes(navKey)) ? 'active' : ''}"><span class="ico">${ic(i, 22)}</span>${l}${k === 'notifications' && due ? `<span class="badge">${due}</span>` : ''}</a>`).join('');
   const m = me();
   $('#me-chip').innerHTML = `${memberAvatar(m)}<span>${esc(m.name)}</span>`;
-  $('#side-foot').innerHTML = `<div>🏠 ${esc(db.family.name)}・${db.family.members.length} 位成員</div><div>最後同步：${ago(db.updatedAt)}（${esc(member(db.updatedBy).name)}）</div>`;
+  $('#side-foot').innerHTML = `<div class="row" style="gap:6px">${ic('home', 14)}${esc(db.family.name)}・${db.family.members.length} 位成員</div><div>最後同步：${ago(db.updatedAt)}（${esc(member(db.updatedBy).name)}）</div>`;
   const b = $('#bell-badge'); b.hidden = !due; b.textContent = due;
 }
 
@@ -354,9 +445,9 @@ function upcomingNotices(limit = 6) {
   const now = new Date(); const out = [];
   db.appointments.filter((a) => toDate(a.datetime) >= now && ['pending', 'confirmed'].includes(a.status)).forEach((a) => {
     const kind = a.placeType === 'grooming' || /美容|洗澡|修毛|剪/.test(a.service) ? 'groom' : 'med';
-    out.push({ when: a.datetime, kind, title: a.service, sub: `📍 ${a.place}・${pet(a.petId).name}`, act: 'edit-appt', id: a.id });
+    out.push({ when: a.datetime, kind, title: a.service, sub: `${a.place}・${pet(a.petId).name}`, act: 'edit-appt', id: a.id });
   });
-  db.reminders.filter((r) => !r.done).forEach((r) => out.push({ when: r.due, kind: r.kind || 'rem', title: r.title, sub: `${petEmoji(pet(r.petId))} ${pet(r.petId).name}${r.repeat !== 'none' ? '・🔁' + REPEAT[r.repeat] : ''}`, act: 'edit-rem', id: r.id, overdue: toDate(r.due) <= now }));
+  db.reminders.filter((r) => !r.done).forEach((r) => out.push({ when: r.due, kind: r.kind || 'rem', title: r.title, sub: `${pet(r.petId).name}${r.repeat !== 'none' ? '・' + REPEAT[r.repeat] + '重複' : ''}`, act: 'edit-rem', id: r.id, overdue: toDate(r.due) <= now }));
   return out.sort((a, b) => a.when.localeCompare(b.when)).slice(0, limit);
 }
 function noticeCard(n) {
@@ -372,7 +463,7 @@ VIEWS.home = () => {
   const notices = upcomingNotices();
   return `<div class="stack">
     <a class="group-bar" href="#/family">
-      <div style="flex:1"><div class="gl">目前群組</div><div class="gn">🏠 ${esc(db.family.name)} 的寵物</div>
+      <div style="flex:1"><div class="gl">目前群組</div><div class="gn">${esc(db.family.name)} 的寵物</div>
         <div class="small muted">${db.pets.length} 隻寵物・${db.family.members.length} 位家人共同照顧</div></div>
       <div class="avatars">${db.family.members.slice(0, 5).map((m) => memberAvatar(m, 'md')).join('')}</div>
     </a>
@@ -380,22 +471,22 @@ VIEWS.home = () => {
     <div>
       <div class="sec-title">功能服務</div>
       <div class="tiles">
-        <a class="tile" href="#/map"><span class="ti">🗺️</span>智慧地圖<span class="td">醫院・美容・友善場所</span></a>
-        <a class="tile" href="#/medical"><span class="ti">🏥</span>醫療紀錄<span class="td">病歷・疫苗・用藥</span></a>
-        <a class="tile" href="#/grooming"><span class="ti">✂️</span>美容照護<span class="td">洗澡・修毛・日常照護</span></a>
-        <a class="tile" href="#/appointments"><span class="ti">📅</span>診所預約<span class="td">查看空班・一鍵預約</span></a>
+        <a class="tile" href="#/map" style="--cc:#79B99A"><span class="ti">${ic('map', 26)}</span>智慧地圖<span class="td">醫院・美容・友善場所</span></a>
+        <a class="tile" href="#/medical" style="--cc:#E98282"><span class="ti">${ic('stethoscope', 26)}</span>醫療紀錄<span class="td">病歷・疫苗・用藥</span></a>
+        <a class="tile" href="#/grooming" style="--cc:#D9A36C"><span class="ti">${ic('scissors', 26)}</span>美容照護<span class="td">洗澡・修毛・日常照護</span></a>
+        <a class="tile" href="#/appointments" style="--cc:#76A9D4"><span class="ti">${ic('calendar', 26)}</span>診所預約<span class="td">查看空班・一鍵預約</span></a>
       </div>
     </div>
 
     <div class="grid g2" style="align-items:start">
       <div>
-        <div class="sec-title">近期通知提醒<span class="spacer"></span><a class="small" href="#/notifications">全部 →</a></div>
-        ${notices.map(noticeCard).join('') || '<div class="card empty">目前沒有待辦行程 🎉</div>'}
+        <div class="sec-title">近期通知提醒<span class="spacer"></span><a class="small" href="#/notifications">全部${ic('chevronRight', 14)}</a></div>
+        ${notices.map(noticeCard).join('') || '<div class="card empty">目前沒有待辦行程</div>'}
         <div class="row small muted" style="margin-top:10px"><span class="dot" style="background:${KIND_COLOR.med}"></span>醫療 <span class="dot" style="background:${KIND_COLOR.groom}"></span>美容 <span class="dot" style="background:${KIND_COLOR.rem}"></span>日常照護</div>
       </div>
       <div class="stack" style="gap:16px">
         <div>
-          <div class="sec-title">我的毛孩<span class="spacer"></span><button class="btn sm" data-act="add-pet">＋ 新增</button></div>
+          <div class="sec-title">我的毛孩<span class="spacer"></span><button class="btn sm" data-act="add-pet">${ic('plus', 15)}新增</button></div>
           <div class="stack" style="gap:10px">${db.pets.map(petCard).join('') || '<div class="card empty">還沒有寵物，先新增一隻吧！</div>'}</div>
         </div>
         <div class="grid g3" style="gap:10px">
@@ -407,7 +498,7 @@ VIEWS.home = () => {
     </div>
 
     <div class="card">
-      <div class="card-h"><h3>👨‍👩‍👧 家庭動態</h3><span class="spacer"></span><a href="#/family" class="small">查看全部 →</a></div>
+      <div class="card-h"><h3 class="ih">${ic('users', 18)}家庭動態</h3><span class="spacer"></span><a href="#/family" class="small">查看全部${ic('chevronRight', 14)}</a></div>
       <div class="list">${db.activity.slice(0, 4).map(activityRow).join('') || '<div class="empty">尚無動態</div>'}</div>
     </div>
   </div>`;
@@ -417,7 +508,7 @@ function petCard(p) {
   return `<a class="card pet-card" href="#/pet/${p.id}" style="padding:14px">
     ${avatarHtml(p, 'lg')}
     <div style="min-width:0;flex:1">
-      <div style="font-weight:700;font-size:17px">${esc(p.name)} <span class="muted small">${p.gender === '公' ? '♂' : p.gender === '母' ? '♀' : ''}</span></div>
+      <div style="font-weight:700;font-size:17px">${esc(p.name)} ${['公', '母'].includes(p.gender) ? `<span class="tag" style="vertical-align:2px">${p.gender}</span>` : ''}</div>
       <div class="muted small">${esc(p.breed || p.species)}・${age(p.birthday)}・${p.weight || '—'} kg</div>
       ${nextMed ? `<span class="tag red" style="margin-top:4px">下次${esc(nextMed.type)}：${rel(nextMed.nextDate)}</span>` : '<span class="tag green" style="margin-top:4px">近期無待辦醫療</span>'}
     </div></a>`;
@@ -425,24 +516,24 @@ function petCard(p) {
 function reminderRow(r) {
   const overdue = toDate(r.due) <= new Date(); const p = pet(r.petId);
   return `<div class="li">
-    <button class="icon-btn" data-act="rem-done" data-id="${r.id}" title="${r.done ? '重新開啟' : '完成打卡'}">${r.done ? '✅' : '⬜'}</button>
+    <button class="icon-btn check-btn ${r.done ? 'on' : ''}" data-act="rem-done" data-id="${r.id}" title="${r.done ? '重新開啟' : '完成打卡'}" aria-label="${r.done ? '重新開啟' : '完成打卡'}">${ic(r.done ? 'checkSquare' : 'square', 21)}</button>
     <span class="dot" style="background:${KIND_COLOR[r.kind] || KIND_COLOR.rem}"></span>
     <div class="main-txt"><div class="t" style="${r.done ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(r.title)}</div>
-      <div class="s">${petEmoji(p)} ${esc(p.name)}・${fmtDT(r.due)}${r.repeat !== 'none' ? `・🔁${REPEAT[r.repeat]}` : ''}</div></div>
+      <div class="s">${esc(p.name)}・${fmtDT(r.due)}${r.repeat !== 'none' ? `<span class="inl">${ic('repeat', 12)}${REPEAT[r.repeat]}</span>` : ''}</div></div>
     ${r.done ? '<span class="tag">已完成</span>' : overdue ? '<span class="tag red">已到期</span>' : `<span class="tag">${rel(r.due)}</span>`}
     <button class="btn sm ghost" data-act="edit-rem" data-id="${r.id}">編輯</button>
   </div>`;
 }
 function activityRow(a) {
   const m = member(a.userId);
-  return `<div class="li">${memberAvatar(m)}<div class="main-txt"><div><b>${esc(m.name)}</b> ${esc(a.text)}</div><div class="s">${ago(a.ts)}</div></div></div>`;
+  return `<div class="li">${memberAvatar(m)}<div class="main-txt"><div><b>${esc(m.name)}</b> ${esc(noEmoji(a.text))}</div><div class="s">${ago(a.ts)}</div></div></div>`;
 }
 
 /* =====================================================================
  * 頁面：寵物檔案
  * ===================================================================== */
 VIEWS.pets = () => `<div class="stack">
-  <div class="row"><div class="muted">家庭成員皆可查看與更新寵物資料，修改會即時同步給所有家人。</div><span class="spacer"></span><button class="btn primary" data-act="add-pet">＋ 新增寵物</button></div>
+  <div class="row"><div class="muted">家庭成員皆可查看與更新寵物資料，修改會即時同步給所有家人。</div><span class="spacer"></span><button class="btn primary" data-act="add-pet">${ic('plus', 15)}新增寵物</button></div>
   <div class="grid g3">${db.pets.map(petCard).join('') || '<div class="card empty">還沒有寵物</div>'}</div>
 </div>`;
 
@@ -453,16 +544,16 @@ VIEWS.pet = (id) => {
   const grooms = db.grooming.filter((r) => r.petId === id);
   const appts = db.appointments.filter((r) => r.petId === id);
   const tl = [
-    ...meds.map((r) => ({ d: r.date, c: KIND_COLOR.med, icon: '🩺', t: `${r.type}・${r.title}`, s: [r.clinic, r.detail, r.medication && '用藥：' + r.medication].filter(Boolean).join('｜'), act: 'edit-med', id: r.id })),
-    ...grooms.map((r) => ({ d: r.date, c: KIND_COLOR.groom, icon: '✂️', t: r.type, s: [r.shop, r.detail].filter(Boolean).join('｜'), act: 'edit-groom', id: r.id })),
-    ...appts.map((r) => ({ d: r.datetime, c: KIND_COLOR.appt, icon: '📅', t: `預約・${r.service}`, s: `${r.place}｜${APPT_STATUS[r.status][0]}`, act: 'edit-appt', id: r.id })),
+    ...meds.map((r) => ({ d: r.date, c: KIND_COLOR.med, icon: 'stethoscope', t: `${r.type}・${r.title}`, s: [r.clinic, r.detail, r.medication && '用藥：' + r.medication].filter(Boolean).join('｜'), act: 'edit-med', id: r.id })),
+    ...grooms.map((r) => ({ d: r.date, c: KIND_COLOR.groom, icon: 'scissors', t: r.type, s: [r.shop, r.detail].filter(Boolean).join('｜'), act: 'edit-groom', id: r.id })),
+    ...appts.map((r) => ({ d: r.datetime, c: KIND_COLOR.appt, icon: 'calendar', t: `預約・${r.service}`, s: `${r.place}｜${APPT_STATUS[r.status][0]}`, act: 'edit-appt', id: r.id })),
   ].sort((a, b) => b.d.localeCompare(a.d));
   const totalCost = [...meds, ...grooms].reduce((s, r) => s + (Number(r.cost) || 0), 0);
   const weights = meds.filter((r) => r.weight).sort((a, b) => a.date.localeCompare(b.date)).map((r) => ({ d: r.date, w: Number(r.weight) }));
   const vaccines = meds.filter((r) => r.type === '疫苗').sort((a, b) => b.date.localeCompare(a.date));
 
   return `<div class="stack">
-    <a href="#/pets" class="small">← 返回寵物列表</a>
+    <a href="#/pets" class="small back-link">${ic('arrowLeft', 15)}返回寵物列表</a>
     <div class="card row" style="gap:18px;align-items:flex-start">
       ${avatarHtml(p, 'xl')}
       <div style="flex:1;min-width:220px">
@@ -473,9 +564,9 @@ VIEWS.pet = (id) => {
           <div><span class="muted small">體重</span><div>${p.weight || '—'} kg</div></div>
           <div><span class="muted small">晶片號碼</span><div>${esc(p.chip || '—')}</div></div>
         </div>
-        ${p.notes ? `<div style="margin-top:10px" class="tag orange">📝 ${esc(p.notes)}</div>` : ''}
+        ${p.notes ? `<div style="margin-top:10px;white-space:normal" class="tag orange">${ic('note', 13)}${esc(p.notes)}</div>` : ''}
       </div>
-      <div class="row"><button class="btn" data-act="print-pet" data-id="${p.id}">🖨 病史摘要</button><button class="btn" data-act="edit-pet" data-id="${p.id}">✏️ 編輯</button></div>
+      <div class="row"><button class="btn" data-act="print-pet" data-id="${p.id}">${ic('printer', 16)}病史摘要</button><button class="btn" data-act="edit-pet" data-id="${p.id}">${ic('pencil', 16)}編輯</button></div>
     </div>
     <div class="grid g4">
       <div class="card stat"><span class="n">${meds.length}</span><span class="l">醫療紀錄</span></div>
@@ -484,18 +575,18 @@ VIEWS.pet = (id) => {
       <div class="card stat"><span class="n">${money(totalCost)}</span><span class="l">累計花費</span></div>
     </div>
     <div class="grid g2">
-      <div class="card"><div class="card-h"><h3>📈 體重變化</h3></div>${weightChart(weights)}</div>
-      <div class="card"><div class="card-h"><h3>💉 疫苗紀錄</h3></div>
+      <div class="card"><div class="card-h"><h3 class="ih">${ic('trend', 18)}體重變化</h3></div>${weightChart(weights)}</div>
+      <div class="card"><div class="card-h"><h3 class="ih">${ic('syringe', 18)}疫苗紀錄</h3></div>
         <div class="list">${vaccines.map((v) => `<div class="li"><div class="main-txt"><div class="t">${esc(v.title)}</div><div class="s">${fmtDate(v.date)}・${esc(v.clinic)}</div></div>${v.nextDate ? `<span class="tag ${dayDiff(v.nextDate) <= 7 ? 'red' : ''}">下次 ${fmtDate(v.nextDate)}</span>` : ''}</div>`).join('') || '<div class="empty">尚無疫苗紀錄</div>'}</div>
         <div class="row" style="margin-top:10px">
-          <button class="btn sm" data-act="add-med" data-pet="${p.id}">🩺 醫療</button><button class="btn sm" data-act="add-groom" data-pet="${p.id}">✂️ 美容</button>
-          <button class="btn sm" data-act="add-appt" data-pet="${p.id}">📅 預約</button><button class="btn sm" data-act="add-rem" data-pet="${p.id}">⏰ 提醒</button></div>
+          <button class="btn sm" data-act="add-med" data-pet="${p.id}">${ic('stethoscope', 15)}醫療</button><button class="btn sm" data-act="add-groom" data-pet="${p.id}">${ic('scissors', 15)}美容</button>
+          <button class="btn sm" data-act="add-appt" data-pet="${p.id}">${ic('calendar', 15)}預約</button><button class="btn sm" data-act="add-rem" data-pet="${p.id}">${ic('alarm', 15)}提醒</button></div>
       </div>
     </div>
     <div class="card">
-      <div class="card-h"><h3>🗂 照護時間軸</h3></div>
+      <div class="card-h"><h3 class="ih">${ic('history', 18)}照護時間軸</h3></div>
       ${tl.length ? `<div class="timeline">${tl.map((x) => `<div class="tl-item" style="--c:${x.c}">
-        <div class="row" style="gap:6px"><span class="muted small">${fmtDate(x.d)}</span><b>${x.icon} ${esc(x.t)}</b>
+        <div class="row" style="gap:6px"><span class="muted small">${fmtDate(x.d)}</span><b class="inl" style="color:var(--text)"><span style="color:${x.c}">${ic(x.icon, 15)}</span>${esc(x.t)}</b>
         <button class="btn sm ghost" data-act="${x.act}" data-id="${x.id}">編輯</button></div>
         <div class="muted small">${esc(x.s)}</div></div>`).join('')}</div>` : '<div class="empty">尚無紀錄</div>'}
     </div>
@@ -526,20 +617,20 @@ function recordsView(isMed) {
   return `<div class="stack">
     <div class="row">
       <select class="select" id="rec-pet" data-model="recPet"><option value="all">全部寵物</option>${petOptions().map(([v, l]) => `<option value="${v}" ${ui.recPet === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-      <input class="input" id="rec-q" data-model="recQ" placeholder="🔍 搜尋紀錄內容…" value="${esc(ui.recQ)}" style="flex:1;max-width:300px">
+      <input class="input" id="rec-q" data-model="recQ" placeholder="搜尋紀錄內容…" value="${esc(ui.recQ)}" style="flex:1;max-width:300px">
       <span class="muted small">共 ${rows.length} 筆・合計 ${money(total)}</span>
       <span class="spacer"></span>
-      <a class="btn" href="#/map">📍 查詢附近${isMed ? '動物醫院' : '美容店'}</a>
-      <button class="btn primary" data-act="${isMed ? 'add-med' : 'add-groom'}">＋ 新增${isMed ? '醫療' : '照護'}紀錄</button>
+      <a class="btn" href="#/map">${ic('map', 16)}查詢附近${isMed ? '動物醫院' : '美容店'}</a>
+      <button class="btn primary" data-act="${isMed ? 'add-med' : 'add-groom'}">${ic('plus', 16)}新增${isMed ? '醫療' : '照護'}紀錄</button>
     </div>
     <div class="card tbl-wrap" style="padding:6px 12px">
       ${rows.length ? `<table class="tbl"><thead><tr><th>日期</th><th>寵物</th><th>類型</th><th>${isMed ? '診斷 / 醫院' : '地點'}</th><th>${isMed ? '治療・用藥' : '說明'}</th><th>費用</th><th>下次</th><th>紀錄者</th></tr></thead><tbody>
       ${rows.map((r) => { const p = pet(r.petId); return `<tr class="clickable" data-act="${isMed ? 'edit-med' : 'edit-groom'}" data-id="${r.id}">
-        <td style="white-space:nowrap">${fmtDate(r.date)}</td><td style="white-space:nowrap">${petEmoji(p)} ${esc(p.name)}</td><td><span class="tag ${isMed ? 'red' : 'orange'}">${esc(r.type)}</span></td>
+        <td style="white-space:nowrap">${fmtDate(r.date)}</td><td style="white-space:nowrap">${esc(p.name)}</td><td><span class="tag ${isMed ? 'red' : 'orange'}">${esc(r.type)}</span></td>
         <td>${isMed ? `<b>${esc(r.title)}</b><div class="muted small">${esc(r.clinic)}</div>` : esc(r.shop)}</td>
-        <td class="small">${esc(r.detail)}${isMed && r.medication ? `<div>💊 ${esc(r.medication)}</div>` : ''}${isMed && r.weight ? `<div class="muted">體重 ${r.weight} kg</div>` : ''}</td>
+        <td class="small">${esc(r.detail)}${isMed && r.medication ? `<div class="inl">${ic('pill', 13)}${esc(r.medication)}</div>` : ''}${isMed && r.weight ? `<div class="muted">體重 ${r.weight} kg</div>` : ''}</td>
         <td>${money(r.cost)}</td><td style="white-space:nowrap">${r.nextDate ? `${fmtDate(r.nextDate)}<div class="muted small">${rel(r.nextDate)}</div>` : '—'}</td>
-        <td style="white-space:nowrap">${member(r.by).emoji} ${esc(member(r.by).name)}</td></tr>`; }).join('')}
+        <td style="white-space:nowrap">${esc(member(r.by).name)}</td></tr>`; }).join('')}
       </tbody></table>` : '<div class="empty">沒有符合條件的紀錄</div>'}
     </div>
   </div>`;
@@ -563,15 +654,15 @@ VIEWS.appointments = () => {
   return `<div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,330px);align-items:start" id="appt-grid">
     <div class="stack">
       <div class="card row" style="background:var(--primary-2);border-color:transparent">
-        <div style="flex:1;min-width:220px"><b>🗓️ 線上預約合作店家</b><div class="small muted">在智慧地圖上選擇動物醫院或美容店，即可查看空班時段並一鍵完成預約。</div></div>
-        <a class="btn primary" href="#/map">📍 開啟地圖找店家</a>
+        <div style="flex:1;min-width:220px"><b class="inl">${ic('calendarCheck', 18)}線上預約合作店家</b><div class="small muted">在智慧地圖上選擇動物醫院或美容店，即可查看空班時段並一鍵完成預約。</div></div>
+        <a class="btn primary" href="#/map">${ic('map', 16)}開啟地圖找店家</a>
       </div>
-      ${favs.length ? `<div><div class="sec-title" style="font-size:15px">⭐ 從家庭收藏快速預約</div><div class="row">${favs.map((f) => `<button class="btn sm" data-act="book-fav" data-id="${esc(f.id)}">${CATS[f.cat]?.icon || '📍'} ${esc(f.name)}</button>`).join('')}</div></div>` : ''}
+      ${favs.length ? `<div><div class="sec-title" style="font-size:15px">${ic('heart', 17)}從家庭收藏快速預約</div><div class="row">${favs.map((f) => `<button class="btn sm" data-act="book-fav" data-id="${esc(f.id)}"><span style="color:${catOf(f.cat).color}">${ic(catOf(f.cat).icon, 15)}</span>${esc(f.name)}</button>`).join('')}</div></div>` : ''}
       <div class="row">
         <div class="tabs">${[['upcoming', '即將到來'], ['past', '歷史紀錄'], ['all', '全部']].map(([k, l]) => `<button class="${ui.apptFilter === k && !ui.calDay ? 'on' : ''}" data-act="appt-filter" data-id="${k}">${l}</button>`).join('')}</div>
-        ${ui.calDay ? `<span class="tag orange">📅 ${fmtDate(ui.calDay)} <a href="javascript:void 0" data-act="cal-day" data-id="">✕</a></span>` : ''}
+        ${ui.calDay ? `<span class="tag orange">${ic('calendar', 13)}${fmtDate(ui.calDay)} <a href="javascript:void 0" data-act="cal-day" data-id="" aria-label="清除日期" style="display:inline-flex">${ic('x', 13)}</a></span>` : ''}
         <span class="spacer"></span>
-        <button class="btn" data-act="add-appt">＋ 手動新增</button>
+        <button class="btn" data-act="add-appt">${ic('plus', 16)}手動新增</button>
       </div>
       <div class="card" style="padding:6px 14px">
         ${list.map((a) => {
@@ -580,15 +671,15 @@ VIEWS.appointments = () => {
           return `<div class="li" style="align-items:flex-start">
             ${avatarHtml(p, 'md')}
             <div class="main-txt"><div class="t">${esc(a.service)}・${esc(p.name)} <span class="tag ${sc}">${sl}</span> ${a.online ? '<span class="tag blue">線上預約</span>' : ''}</div>
-              <div class="s">🕒 ${fmtDT(a.datetime)}（${rel(a.datetime)}）</div>
-              <div class="s">📍 ${esc(a.place)}${a.addr ? `・${esc(a.addr)}` : ''}${a.phone ? `・📞 ${esc(a.phone)}` : ''}</div>
-              ${a.notes ? `<div class="s">📝 ${esc(a.notes)}</div>` : ''}
+              <div class="s inl">${ic('clock', 13)}${fmtDT(a.datetime)}（${rel(a.datetime)}）</div>
+              <div class="s inl">${ic('pin', 13)}${esc(a.place)}${a.addr ? `・${esc(a.addr)}` : ''}${a.phone ? `・<a href="${telHref(a.phone)}" class="inl">${ic('phone', 12)}${esc(a.phone)}</a>` : ''}</div>
+              ${a.notes ? `<div class="s inl">${ic('note', 13)}${esc(a.notes)}</div>` : ''}
               <div class="s">由 ${esc(member(a.by).name)} 建立</div>
             </div>
             <div class="row" style="flex-direction:column;align-items:stretch;gap:4px">
-              ${a.status === 'pending' ? `<button class="btn sm" data-act="appt-status" data-id="${a.id}" data-status="confirmed">✔ 確認</button>` : ''}
+              ${a.status === 'pending' ? `<button class="btn sm" data-act="appt-status" data-id="${a.id}" data-status="confirmed">${ic('check', 15)}確認</button>` : ''}
               ${['pending', 'confirmed'].includes(a.status) ? `<button class="btn sm" data-act="appt-done" data-id="${a.id}">完成並記錄</button>` : ''}
-              <a class="btn sm" target="_blank" rel="noopener" href="${nav}">🧭 導航</a>
+              <a class="btn sm" target="_blank" rel="noopener" href="${nav}">${ic('navigation', 15)}導航</a>
               <button class="btn sm ghost" data-act="edit-appt" data-id="${a.id}">編輯</button>
             </div>
           </div>`;
@@ -613,7 +704,7 @@ function calendar() {
     cells += `<button class="${d.getMonth() !== m - 1 ? 'other' : ''} ${ds === todayS ? 'today' : ''} ${ui.calDay === ds ? 'sel' : ''}" data-act="cal-day" data-id="${ds}">
       ${d.getDate()}<span class="dots">${'<i></i>'.repeat(Math.min(nA, 3))}${'<i class="r"></i>'.repeat(Math.min(nR, 2))}</span></button>`;
   }
-  return `<div class="card-h"><button class="icon-btn" data-act="cal-nav" data-id="-1">‹</button><h3 style="flex:1;text-align:center">${y} 年 ${m} 月</h3><button class="icon-btn" data-act="cal-nav" data-id="1">›</button></div>
+  return `<div class="card-h"><button class="icon-btn" data-act="cal-nav" data-id="-1" aria-label="上個月">${ic('chevronLeft', 20)}</button><h3 style="flex:1;text-align:center">${y} 年 ${m} 月</h3><button class="icon-btn" data-act="cal-nav" data-id="1" aria-label="下個月">${ic('chevronRight', 20)}</button></div>
     <div class="cal">${WEEK.map((w) => `<div class="dow">${w}</div>`).join('')}${cells}</div>
     <div class="row small muted" style="margin-top:10px"><span class="dot" style="background:var(--accent)"></span>預約 <span class="dot" style="background:var(--primary)"></span>提醒</div>`;
 }
@@ -644,11 +735,11 @@ function renderBooking() {
   const { closed, slots } = slotsFor(p.id, b.date);
   const services = b.isGroom ? ['洗澡', '洗澡＋修毛', '全身美容', '剪指甲', 'SPA', '寵物住宿'] : ['一般門診', '疫苗施打', '健康檢查', '回診追蹤', '驅蟲', '牙科檢查', '急診'];
   $('#dlg').innerHTML = `<div class="form">
-    <header><h3>📅 線上預約</h3><button type="button" class="icon-btn" data-close>✕</button></header>
+    <header><h3>線上預約</h3><button type="button" class="icon-btn" data-close aria-label="關閉">${ic('x', 20)}</button></header>
     <div class="form-body" style="display:flex;flex-direction:column;gap:14px">
       <div class="card" style="padding:12px;background:var(--surface-2);box-shadow:none">
-        <b>${CATS[p.cat]?.icon || '📍'} ${esc(p.name)}</b> ${p.rating != null ? `<span class="tag star">${starStr(p.rating)}</span>` : ''}
-        <div class="small muted">${esc(p.addr || '')}${p.phone ? '・📞 ' + esc(p.phone) : ''}</div>
+        <b class="inl"><span style="color:${catOf(p.cat).color}">${ic(catOf(p.cat).icon, 17)}</span>${esc(p.name)}</b> ${p.rating != null ? `<span class="tag star">${starStr(p.rating)}</span>` : ''}
+        <div class="small muted">${esc(p.addr || '')}${p.phone ? '・' + esc(p.phone) : ''}</div>
       </div>
       <div class="grid g2" style="gap:10px">
         <div class="f"><label>寵物</label><select id="bk-pet">${petOptions().map(([v, l]) => `<option value="${v}" ${v === b.petId ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
@@ -679,11 +770,11 @@ function confirmBooking() {
   const mk = (min) => autoReminder(a.petId, `預約：${a.service}＠${a.place}`, localISO(new Date(t - min * 6e4)), '09:00', kind);
   if (b.remind === '60' || b.remind === 'both') mk(60);
   if (b.remind === '1440' || b.remind === 'both') mk(1440);
-  addNotification('📅 預約成功', `${p.name} 已確認 ${pet(a.petId).name} 的「${a.service}」，時間 ${fmtDT(a.datetime)}`);
+  addNotification('預約成功',`${p.name} 已確認 ${pet(a.petId).name} 的「${a.service}」，時間 ${fmtDT(a.datetime)}`);
   $('#dlg').close(); book = null;
   save(`線上預約了 ${p.name}「${a.service}」（${pet(a.petId).name}，${fmtDT(a.datetime)}）`, currentRoute() !== 'map');
   if (currentRoute() === 'map') renderChrome();
-  toast('✅ 預約成功！已同步通知所有家人');
+  toast('預約成功！已同步通知所有家人');
 }
 
 /* =====================================================================
@@ -699,20 +790,20 @@ VIEWS.notifications = () => {
   const notifs = db.notifications || [];
   return `<div class="stack">
     ${perm !== 'granted' ? `<div class="card row" style="background:var(--accent-2);border-color:transparent">
-      <div style="flex:1;min-width:220px">🔔 <b>開啟推播通知</b><div class="small muted">${perm === 'unsupported' ? '此瀏覽器不支援系統通知，將以站內通知提醒。' : perm === 'denied' ? '你已封鎖通知，請到瀏覽器網站設定中允許。' : '允許後，提醒時間到時會跳出系統推播（模擬 Firebase Cloud Messaging）。'}</div></div>
+      <div style="flex:1;min-width:220px"><b class="inl">${ic('bell', 17)}開啟推播通知</b><div class="small muted">${perm === 'unsupported' ? '此瀏覽器不支援系統通知，將以站內通知提醒。' : perm === 'denied' ? '你已封鎖通知，請到瀏覽器網站設定中允許。' : '允許後，提醒時間到時會跳出系統推播（模擬 Firebase Cloud Messaging）。'}</div></div>
       ${perm === 'default' ? '<button class="btn accent" data-act="notif-perm">允許通知</button>' : ''}</div>` : ''}
     <div class="grid g2" style="align-items:start">
       <div class="stack" style="gap:12px">
         <div class="row">
           <div class="tabs">${[['active', '進行中'], ['done', '已完成'], ['all', '全部']].map(([k, l]) => `<button class="${ui.remFilter === k ? 'on' : ''}" data-act="rem-filter" data-id="${k}">${l}</button>`).join('')}</div>
-          <span class="spacer"></span><button class="btn primary" data-act="add-rem">＋ 新增提醒</button>
+          <span class="spacer"></span><button class="btn primary" data-act="add-rem">${ic('plus', 16)}新增提醒</button>
         </div>
         <div class="card" style="padding:6px 12px"><div class="list">${list.map(reminderRow).join('') || '<div class="empty">沒有提醒</div>'}</div></div>
-        <div class="muted small">💡 填寫醫療 / 美容紀錄的「下次日期」或建立預約時，會自動產生提醒；重複提醒完成打卡後自動排入下一次，家人可即時看到誰已完成（避免重複餵藥）。</div>
+        <div class="muted small inl" style="align-items:flex-start">${ic('lightbulb', 15)}<span>填寫醫療 / 美容紀錄的「下次日期」或建立預約時，會自動產生提醒；重複提醒完成打卡後自動排入下一次，家人可即時看到誰已完成（避免重複餵藥）。</span></div>
       </div>
       <div class="card">
-        <div class="card-h"><h3>📬 推播通知紀錄</h3><span class="spacer"></span><button class="btn sm ghost" data-act="test-notif">🧪 測試</button>${unreadCount() ? '<button class="btn sm" data-act="read-all">全部已讀</button>' : ''}</div>
-        <div class="list">${notifs.slice(0, 30).map((n) => `<div class="li"><span class="dot" style="background:${n.read ? 'var(--line)' : 'var(--danger)'}"></span><div class="main-txt"><div class="t">${esc(n.title)}</div><div class="s">${esc(n.body)}・${ago(n.ts)}</div></div></div>`).join('') || '<div class="empty">尚無通知</div>'}</div>
+        <div class="card-h"><h3 class="ih">${ic('inbox', 18)}推播通知紀錄</h3><span class="spacer"></span><button class="btn sm ghost" data-act="test-notif">${ic('flask', 15)}測試</button>${unreadCount() ? '<button class="btn sm" data-act="read-all">全部已讀</button>' : ''}</div>
+        <div class="list">${notifs.slice(0, 30).map((n) => `<div class="li"><span class="dot" style="background:${n.read ? 'var(--line)' : 'var(--danger)'}"></span><div class="main-txt"><div class="t">${esc(noEmoji(n.title))}</div><div class="s">${esc(noEmoji(n.body))}・${ago(n.ts)}</div></div></div>`).join('') || '<div class="empty">尚無通知</div>'}</div>
       </div>
     </div>
   </div>`;
@@ -725,7 +816,7 @@ function checkReminders() {
   db.reminders.forEach((r) => {
     if (!r.done && !r.notified && toDate(r.due) <= now) {
       r.notified = true; changed = true;
-      const title = `⏰ ${pet(r.petId).name}：${r.title}`;
+      const title = `${pet(r.petId).name}：${r.title}`;
       addNotification(title, `提醒時間 ${fmtDT(r.due)}`); pushNotify(title, `提醒時間 ${fmtDT(r.due)}`);
     }
   });
@@ -758,16 +849,16 @@ VIEWS.family = () => {
   return `<div class="stack">
     <div class="grid g2">
       <div class="card">
-        <div class="card-h"><h3>🏠 ${esc(f.name)}</h3><span class="spacer"></span>${isAdmin() ? '<button class="btn sm" data-act="edit-family">編輯</button>' : ''}</div>
+        <div class="card-h"><h3 class="ih">${ic('home', 18)}${esc(f.name)}</h3><span class="spacer"></span>${isAdmin() ? '<button class="btn sm" data-act="edit-family">編輯</button>' : ''}</div>
         <div class="muted small">家庭邀請碼</div>
         <div class="row" style="margin:4px 0 10px"><span style="font-size:30px;font-weight:700;letter-spacing:6px;font-family:Consolas,monospace;color:var(--primary-d)">${f.code}</span>
-          <button class="btn sm" data-act="copy" data-text="${esc(link)}">📋 複製邀請連結</button>
-          ${isAdmin() ? '<button class="btn sm ghost" data-act="regen-code">🔄 重新產生</button>' : ''}</div>
+          <button class="btn sm" data-act="copy" data-text="${esc(link)}">${ic('copy', 15)}複製邀請連結</button>
+          ${isAdmin() ? `<button class="btn sm ghost" data-act="regen-code">${ic('refresh', 15)}重新產生</button>` : ''}</div>
         <div class="muted small">家人註冊時輸入邀請碼即可綁定同一個寵物群組，共同查看與更新寵物資料。</div>
-        <div class="row" style="margin-top:12px"><button class="btn primary" data-act="join-family">🔑 以邀請碼新增成員</button></div>
+        <div class="row" style="margin-top:12px"><button class="btn primary" data-act="join-family">${ic('key', 16)}以邀請碼新增成員</button></div>
       </div>
       <div class="card">
-        <div class="card-h"><h3>🔄 資訊即時同步（示範）</h3></div>
+        <div class="card-h"><h3 class="ih">${ic('sync', 18)}資訊即時同步（示範）</h3></div>
         <ol class="small" style="margin:0;padding-left:18px">
           <li>在新分頁開啟本網站（<a href="${esc(location.href.split('#')[0])}#/home" target="_blank">點我開新分頁</a>）。</li>
           <li>在新分頁右上角切換成另一位家人。</li>
@@ -780,14 +871,14 @@ VIEWS.family = () => {
       <div class="card-h"><h3>家庭成員（${f.members.length}）</h3></div>
       <div class="list">${f.members.map((m) => `<div class="li">
         ${memberAvatar(m, 'lg')}
-        <div class="main-txt"><div class="t">${esc(m.name)} ${m.id === meId() ? '<span class="tag green">你</span>' : ''} ${m.role === '管理員' ? '<span class="tag orange">👑 管理員</span>' : ''}</div>
+        <div class="main-txt"><div class="t">${esc(m.name)} ${m.id === meId() ? '<span class="tag green">你</span>' : ''} ${m.role === '管理員' ? `<span class="tag orange">${ic('crown', 12)}管理員</span>` : ''}</div>
           <div class="s">${esc(m.email || '')}・${db.activity.filter((a) => a.userId === m.id).length} 筆動態</div></div>
         ${m.id !== meId() ? `<button class="btn sm" data-act="switch-user" data-id="${m.id}">切換身分</button>` : ''}
         ${isAdmin() || m.id === meId() ? `<button class="btn sm ghost" data-act="edit-member" data-id="${m.id}">編輯</button>` : ''}
       </div>`).join('')}</div>
     </div>
     <div class="card">
-      <div class="card-h"><h3>📜 共同管理動態</h3><span class="spacer"></span>
+      <div class="card-h"><h3 class="ih">${ic('history', 18)}共同管理動態</h3><span class="spacer"></span>
         <select class="select" id="act-filter" data-model="actFilter"><option value="all">所有成員</option>${f.members.map((m) => `<option value="${m.id}" ${ui.actFilter === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
       <div class="list">${acts.slice(0, 40).map(activityRow).join('') || '<div class="empty">沒有動態</div>'}</div>
     </div>
@@ -804,15 +895,15 @@ VIEWS.me = () => {
   return `<div class="stack" style="max-width:820px">
     <div class="card row" style="gap:16px">${memberAvatar(m, 'xl')}
       <div style="flex:1"><h2>${esc(m.name)}</h2><div class="muted">${esc(m.email || '')}${m.phone ? '・' + esc(m.phone) : ''}</div>
-        <div class="row" style="margin-top:6px"><span class="tag green">🏠 ${esc(db.family.name)}</span><span class="tag">${m.role}</span><span class="tag">${mine} 筆動態</span></div></div>
+        <div class="row" style="margin-top:6px"><span class="tag green">${ic('home', 12)}${esc(db.family.name)}</span><span class="tag">${m.role}</span><span class="tag">${mine} 筆動態</span></div></div>
       <button class="btn" data-act="edit-member" data-id="${m.id}">編輯個人資料</button></div>
     <div class="grid g2">
-      <a class="card li clickable" href="#/pets" style="padding:16px"><span style="font-size:26px">🐶</span><div class="main-txt"><div class="t">寵物檔案</div><div class="s">${db.pets.length} 隻寵物</div></div>›</a>
-      <a class="card li clickable" href="#/family" style="padding:16px"><span style="font-size:26px">👨‍👩‍👧</span><div class="main-txt"><div class="t">家庭共同管理</div><div class="s">${db.family.members.length} 位成員・邀請碼 ${db.family.code}</div></div>›</a>
-      <a class="card li clickable" href="#/appointments" style="padding:16px"><span style="font-size:26px">📅</span><div class="main-txt"><div class="t">我的預約</div><div class="s">${db.appointments.filter((a) => ['pending', 'confirmed'].includes(a.status) && toDate(a.datetime) >= new Date()).length} 個即將到來</div></div>›</a>
-      <a class="card li clickable" href="#/map" style="padding:16px"><span style="font-size:26px">⭐</span><div class="main-txt"><div class="t">家庭收藏地點</div><div class="s">${db.favorites.length} 個地點</div></div>›</a>
-      <a class="card li clickable" href="#/settings" style="padding:16px"><span style="font-size:26px">⚙️</span><div class="main-txt"><div class="t">系統設定</div><div class="s">地圖金鑰、通知、資料備份</div></div>›</a>
-      <button class="card li clickable" data-act="logout" style="padding:16px;text-align:left;font:inherit;color:inherit"><span style="font-size:26px">🚪</span><div class="main-txt"><div class="t">登出</div><div class="s">切換其他帳號</div></div>›</button>
+      <a class="card li clickable me-link" href="#/pets" style="--cc:#D9A36C"><span class="me-i">${ic('paw', 20)}</span><div class="main-txt"><div class="t">寵物檔案</div><div class="s">${db.pets.length} 隻寵物</div></div>${ic('chevronRight', 18)}</a>
+      <a class="card li clickable me-link" href="#/family" style="--cc:#A48CC8"><span class="me-i">${ic('users', 20)}</span><div class="main-txt"><div class="t">家庭共同管理</div><div class="s">${db.family.members.length} 位成員・邀請碼 ${db.family.code}</div></div>${ic('chevronRight', 18)}</a>
+      <a class="card li clickable me-link" href="#/appointments" style="--cc:#76A9D4"><span class="me-i">${ic('calendar', 20)}</span><div class="main-txt"><div class="t">我的預約</div><div class="s">${db.appointments.filter((a) => ['pending', 'confirmed'].includes(a.status) && toDate(a.datetime) >= new Date()).length} 個即將到來</div></div>${ic('chevronRight', 18)}</a>
+      <a class="card li clickable me-link" href="#/map" data-act="open-favs" style="--cc:#E4A6B8"><span class="me-i">${ic('heart', 20)}</span><div class="main-txt"><div class="t">家庭收藏地點</div><div class="s">${db.favorites.length} 個地點</div></div>${ic('chevronRight', 18)}</a>
+      <a class="card li clickable me-link" href="#/settings" style="--cc:#79B99A"><span class="me-i">${ic('settings', 20)}</span><div class="main-txt"><div class="t">系統設定</div><div class="s">地圖金鑰、通知、資料備份</div></div>${ic('chevronRight', 18)}</a>
+      <button class="card li clickable me-link" data-act="logout" style="--cc:#E98282;text-align:left;font:inherit;color:inherit"><span class="me-i">${ic('logout', 20)}</span><div class="main-txt"><div class="t">登出</div><div class="s">切換其他帳號</div></div>${ic('chevronRight', 18)}</button>
     </div>
   </div>`;
 };
@@ -821,27 +912,27 @@ VIEWS.settings = () => {
   const key = getKey(); const fromCfg = !store.get('petlife.gkey') && CFG.GOOGLE_MAPS_API_KEY;
   return `<div class="stack" style="max-width:800px">
   <div class="card">
-    <div class="card-h"><h3>🗺️ 地圖服務（Google Maps API）</h3><span class="spacer"></span>${key && !gmFailed ? '<span class="provider g">● Google Maps 已啟用</span>' : '<span class="provider o">● 使用 OpenStreetMap</span>'}</div>
+    <div class="card-h"><h3 class="ih">${ic('map', 18)}地圖服務（Google Maps API）</h3><span class="spacer"></span>${key && !gmFailed ? '<span class="provider g">Google Maps 已啟用</span>' : '<span class="provider o">使用 OpenStreetMap</span>'}</div>
     <div class="small muted" style="margin-bottom:8px">需啟用 <b>Maps JavaScript API</b>、<b>Places API (New)</b>、<b>Directions API</b>、<b>Geocoding API</b>。啟用後可顯示 Google 店家評價、營業時間與路線規劃。${fromCfg ? '目前金鑰來自 config.js。' : ''}</div>
     <div class="row"><input class="input" id="gkey" style="flex:1;font-family:Consolas,monospace" placeholder="AIza..." value="${esc(store.get('petlife.gkey') || '')}">
       <button class="btn primary" data-act="save-key">儲存並套用</button>${store.get('petlife.gkey') ? '<button class="btn ghost danger" data-act="clear-key">清除</button>' : ''}</div>
-    ${gmFailed ? '<div class="small" style="color:var(--danger);margin-top:6px">⚠️ 上次載入 Google Maps 失敗（金鑰無效、未啟用 API 或未開帳單），已暫時改用 OpenStreetMap。</div>' : ''}
+    ${gmFailed ? '<div class="small" style="color:var(--danger);margin-top:6px">上次載入 Google Maps 失敗（金鑰無效、未啟用 API 或未開帳單），已暫時改用 OpenStreetMap。</div>' : ''}
   </div>
   <div class="card">
-    <div class="card-h"><h3>🔔 通知</h3></div>
+    <div class="card-h"><h3 class="ih">${ic('bell', 18)}通知</h3></div>
     <div class="row"><span>系統通知權限：<b>${'Notification' in window ? { granted: '已允許', denied: '已封鎖', default: '尚未設定' }[Notification.permission] : '不支援'}</b></span><span class="spacer"></span>
       <button class="btn" data-act="notif-perm">要求權限</button><button class="btn" data-act="test-notif">測試通知</button></div>
   </div>
   <div class="card">
-    <div class="card-h"><h3>💾 資料管理</h3></div>
+    <div class="card-h"><h3 class="ih">${ic('database', 18)}資料管理</h3></div>
     <div class="row">
-      <button class="btn" data-act="export">⬇️ 匯出 JSON 備份</button>
-      <label class="btn">⬆️ 匯入備份<input type="file" accept=".json,application/json" id="import-file" hidden></label>
-      <button class="btn danger" data-act="reset">↺ 重設為示範資料</button>
+      <button class="btn" data-act="export">${ic('download', 16)}匯出 JSON 備份</button>
+      <label class="btn">${ic('upload', 16)}匯入備份<input type="file" accept=".json,application/json" id="import-file" hidden></label>
+      <button class="btn danger" data-act="reset">${ic('rotate', 16)}重設為示範資料</button>
     </div>
   </div>
   <div class="card">
-    <div class="card-h"><h3>🧩 系統架構對照（專題規格 → 網頁示意版）</h3></div>
+    <div class="card-h"><h3 class="ih">${ic('grid', 18)}系統架構對照（專題規格 → 網頁示意版）</h3></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>專題規格</th><th>示意版實作</th></tr></thead><tbody>
       <tr><td>前端：Flutter / Android Studio</td><td>HTML + CSS + JavaScript（RWD，手機版底部導覽：首頁／地圖／通知／我的）</td></tr>
       <tr><td>後端：Java ／ 資料庫：Firebase、MySQL</td><td>瀏覽器 localStorage；資料表對應 ER Model（User、Pet、Family_Member、Medical_Record、Grooming_Record、Appointment、Location）</td></tr>
@@ -908,7 +999,7 @@ function medForm(r, preset = {}) {
       if (v.weight) { const latest = db.medical.filter((m) => m.petId === v.petId && m.weight).sort((a, b) => b.date.localeCompare(a.date))[0]; const pp = db.pets.find((x) => x.id === v.petId); if (latest && pp) pp.weight = latest.weight; }
       autoReminder(v.petId, `${v.type}：${v.title}（回診/施打）`, v.nextDate, '09:00', 'med');
       save(`${isNew ? '新增' : '更新'}了 ${pet(v.petId).name} 的醫療紀錄「${v.title}」`, currentRoute() !== 'map');
-      if (currentRoute() === 'map') { renderChrome(); toast('✅ 已新增醫療紀錄'); }
+      if (currentRoute() === 'map') { renderChrome(); toast('已新增醫療紀錄'); }
     },
     onDelete: isNew ? null : () => { db.medical = db.medical.filter((x) => x.id !== r.id); save(`刪除了 ${pet(r.petId).name} 的醫療紀錄「${r.title}」`); },
   });
@@ -932,7 +1023,7 @@ function groomForm(r, preset = {}) {
       if (isNew) db.grooming.push({ id: uid(), by: meId(), ...v }); else Object.assign(r, v);
       autoReminder(v.petId, `${v.type}（定期照護）`, v.nextDate, '09:00', 'groom');
       save(`${isNew ? '新增' : '更新'}了 ${pet(v.petId).name} 的美容紀錄「${v.type}」`, currentRoute() !== 'map');
-      if (currentRoute() === 'map') { renderChrome(); toast('✅ 已新增美容紀錄'); }
+      if (currentRoute() === 'map') { renderChrome(); toast('已新增美容紀錄'); }
     },
     onDelete: isNew ? null : () => { db.grooming = db.grooming.filter((x) => x.id !== r.id); save(`刪除了 ${pet(r.petId).name} 的美容紀錄「${r.type}」`); },
   });
@@ -977,7 +1068,7 @@ function remForm(r, petId) {
     fields: [
       { name: 'petId', label: '寵物', type: 'select', options: petOptions(), half: true },
       { name: 'title', label: '提醒內容', required: true, half: true, placeholder: '例：餵藥、疫苗施打' },
-      { name: 'kind', label: '分類', type: 'select', options: [['med', '🔴 醫療（疫苗、用藥、回診）'], ['groom', '🟠 美容'], ['rem', '🟢 日常照護']], half: true },
+      { name: 'kind', label: '分類', type: 'select', options: [['med', '醫療（疫苗、用藥、回診）'], ['groom', '美容'], ['rem', '日常照護']], half: true },
       { name: 'repeat', label: '重複', type: 'select', options: Object.entries(REPEAT), half: true },
       { name: 'due', label: '提醒時間', type: 'datetime-local', required: true },
       { name: 'note', label: '備註', type: 'textarea' },
@@ -995,10 +1086,9 @@ function memberForm(m) {
   openForm({
     title: `編輯成員：${m.name}`, data: m,
     fields: [
-      { name: 'name', label: '稱呼', required: true, half: true },
-      { name: 'emoji', label: '頭像', type: 'select', options: MEMBER_EMOJI, half: true },
-      { name: 'email', label: '電子郵件', type: 'email', half: true },
+      { name: 'name', label: '稱呼', required: true, half: true, hint: '頭像會顯示稱呼的第一個字' },
       { name: 'phone', label: '電話', half: true },
+      { name: 'email', label: '電子郵件', type: 'email' },
       ...(isAdmin() ? [{ name: 'role', label: '角色', type: 'select', options: ['管理員', '成員'] }] : []),
     ],
     onSubmit: (v) => {
@@ -1012,7 +1102,7 @@ function printPet(p) {
   const meds = db.medical.filter((r) => r.petId === p.id).sort((a, b) => b.date.localeCompare(a.date));
   const w = window.open('', '_blank'); if (!w) return toast('請允許彈出視窗');
   w.document.write(`<html><head><meta charset="utf-8"><title>${esc(p.name)} 病史摘要</title><style>body{font-family:"Microsoft JhengHei",sans-serif;padding:32px;color:#222}h1{font-size:22px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid #ccc;padding:6px;text-align:left}</style></head><body>
-    <h1>🐾 ${esc(p.name)} 病史摘要</h1><p>${esc(p.species)}・${esc(p.breed || '')}・${esc(p.gender || '')}・生日 ${fmtDate(p.birthday)}（${age(p.birthday)}）・體重 ${p.weight || '—'} kg・晶片 ${esc(p.chip || '—')}</p>
+    <h1>${esc(p.name)} 病史摘要</h1><p>${esc(p.species)}・${esc(p.breed || '')}・${esc(p.gender || '')}・生日 ${fmtDate(p.birthday)}（${age(p.birthday)}）・體重 ${p.weight || '—'} kg・晶片 ${esc(p.chip || '—')}</p>
     ${p.notes ? `<p><b>注意事項：</b>${esc(p.notes)}</p>` : ''}
     <table><tr><th>日期</th><th>類型</th><th>診斷 / 項目</th><th>醫院</th><th>病況與醫囑</th><th>用藥</th></tr>
     ${meds.map((r) => `<tr><td>${fmtDate(r.date)}</td><td>${esc(r.type)}</td><td>${esc(r.title)}</td><td>${esc(r.clinic)}</td><td>${esc(r.detail)}</td><td>${esc(r.medication || '')}</td></tr>`).join('')}</table>
@@ -1062,21 +1152,22 @@ const actions = {
   'notif-perm': async () => {
     if (!('Notification' in window)) return toast('此瀏覽器不支援系統通知');
     const p = await Notification.requestPermission();
-    toast(p === 'granted' ? '已開啟系統通知 ✅' : '未取得通知權限'); render();
+    toast(p === 'granted' ? '已開啟系統通知' : '未取得通知權限'); render();
   },
-  'test-notif': () => { addNotification('🐾 PetLife+ 測試通知', '通知功能運作正常！'); pushNotify('🐾 PetLife+ 測試通知', '通知功能運作正常！'); save(null); },
+  'test-notif': () => { addNotification('PetLife+ 測試通知', '通知功能運作正常！'); pushNotify('PetLife+ 測試通知', '通知功能運作正常！'); save(null); },
+  'open-favs': () => { mapState.showFav = true; mapState.em = null; },
   'toggle-bell': () => {
     const p = $('#bell-panel'); const open = p.hidden; closeDropdowns(); if (!open) return;
     const due = dueReminders(); const soon = upcomingNotices(4).filter((n) => !n.overdue);
     p.innerHTML = `<div class="dd-title">已到期（${due.length}）</div>${due.map(reminderRow).join('') || '<div class="empty" style="padding:10px">沒有到期事項</div>'}
       <div class="dd-title">即將到來</div><div style="padding:4px">${soon.map(noticeCard).join('') || '<div class="empty" style="padding:10px">—</div>'}</div>
-      <a class="dd-item" href="#/notifications" style="justify-content:center">查看所有通知 →</a>`;
+      <a class="dd-item" href="#/notifications" style="justify-content:center">查看所有通知${ic('chevronRight', 16)}</a>`;
     p.hidden = false;
   },
   'switch-menu': () => {
     const p = $('#me-panel'); const open = p.hidden; closeDropdowns(); if (!open) return;
-    p.innerHTML = `<div class="dd-title">切換家庭成員（示範同步用）</div>${db.family.members.map((m) => `<button class="dd-item" data-act="switch-user" data-id="${m.id}">${memberAvatar(m)}<span style="flex:1">${esc(m.name)}<div class="small muted">${m.role}</div></span>${m.id === meId() ? '✔' : ''}</button>`).join('')}
-      <a class="dd-item" href="#/me">👤 我的</a><button class="dd-item" data-act="logout">🚪 登出</button>`;
+    p.innerHTML = `<div class="dd-title">切換家庭成員（示範同步用）</div>${db.family.members.map((m) => `<button class="dd-item" data-act="switch-user" data-id="${m.id}">${memberAvatar(m)}<span style="flex:1">${esc(m.name)}<div class="small muted">${m.role}</div></span>${m.id === meId() ? `<span style="color:var(--primary)">${ic('check', 18)}</span>` : ''}</button>`).join('')}
+      <a class="dd-item" href="#/me">${ic('user', 18)}我的</a><button class="dd-item" data-act="logout">${ic('logout', 18)}登出</button>`;
     p.hidden = false;
   },
   'switch-user': (el) => { store.set(SESSION, el.dataset.id, sessionStorage); closeDropdowns(); toast(`已切換為「${member(el.dataset.id).name}」`); render(); },
@@ -1084,18 +1175,17 @@ const actions = {
   'edit-family': () => openForm({ title: '編輯家庭群組', data: db.family, fields: [{ name: 'name', label: '家庭名稱', required: true }], onSubmit: (v) => { db.family.name = v.name; save(`將家庭名稱改為「${v.name}」`); } }),
   'regen-code': () => { db.family.code = genCode(); save('重新產生了家庭邀請碼'); },
   'join-family': (el, pre = {}) => openForm({
-    title: '以邀請碼加入家庭', submitText: '加入', data: { code: pre.code || '', emoji: '👵' },
+    title: '以邀請碼加入家庭', submitText: '加入', data: { code: pre.code || '' },
     fields: [
       { name: 'code', label: '家庭邀請碼', required: true, placeholder: '6 碼英數字', hint: `示範用：目前家庭的邀請碼是 ${db.family.code}` },
       { name: 'name', label: '稱呼', required: true, half: true, placeholder: '例：奶奶' },
-      { name: 'emoji', label: '頭像', type: 'select', options: MEMBER_EMOJI, half: true },
-      { name: 'email', label: '電子郵件', type: 'email', required: true },
+      { name: 'email', label: '電子郵件', type: 'email', required: true, half: true },
     ],
     onSubmit: (v) => {
-      if (v.code.toUpperCase() !== db.family.code) { toast('❌ 邀請碼錯誤'); return false; }
-      const m = { id: uid(), name: v.name, emoji: v.emoji, email: v.email, password: '1234', phone: '', role: '成員', color: MEMBER_COLORS[db.family.members.length % MEMBER_COLORS.length] };
+      if (v.code.toUpperCase() !== db.family.code) { toast('邀請碼錯誤'); return false; }
+      const m = { id: uid(), name: v.name, email: v.email, password: '1234', phone: '', role: '成員', color: MEMBER_COLORS[db.family.members.length % MEMBER_COLORS.length] };
       db.family.members.push(m);
-      save(`邀請「${v.name}」加入了家庭 🎉`); toast(`已加入！${v.name} 可用 ${v.email} / 1234 登入`);
+      save(`邀請「${v.name}」加入了家庭`); toast(`已加入！${v.name} 可用 ${v.email} / 1234 登入`);
     },
   }),
   copy: (el) => { navigator.clipboard?.writeText(el.dataset.text).then(() => toast('已複製到剪貼簿'), () => prompt('請手動複製：', el.dataset.text)); },
@@ -1106,21 +1196,6 @@ const actions = {
   reset: () => { if (confirm('確定要清除所有資料並還原為示範資料？')) { db = seed(); setSession('m1'); save('重設了示範資料'); toast('已重設'); } },
   'save-key': () => { store.set('petlife.gkey', $('#gkey').value.trim() || null); gmFailed = false; toast('已儲存，重新載入以套用…'); setTimeout(() => location.reload(), 600); },
   'clear-key': () => { store.set('petlife.gkey', null); toast('已清除，重新載入…'); setTimeout(() => location.reload(), 600); },
-  /* 地圖 */
-  'map-cat': (el) => toggleCat(el.dataset.id),
-  'map-locate': () => locateUser(true),
-  'map-search-area': () => searchArea(),
-  'map-select': (el) => selectPlace(el.dataset.id, true),
-  'map-close': () => { mapState.selected = null; clearRoute(); renderMapAll(); },
-  'map-route': (el) => routeTo(el.dataset.mode),
-  'map-fav': () => {
-    const p = mapState.selected; const i = db.favorites.findIndex((f) => f.id === p.id);
-    const { dist, ...clean } = p;
-    if (i >= 0) { db.favorites.splice(i, 1); save(`取消收藏「${p.name}」`, false); } else { db.favorites.push(clean); save(`收藏了地點「${p.name}」`, false); }
-    renderChrome(); renderMapAll();
-  },
-  'map-book': () => openBooking(mapState.selected),
-  'map-record': () => { const p = mapState.selected; ['grooming', 'care'].includes(p.cat) ? groomForm(null, { shop: p.name }) : medForm(null, { clinic: p.name }); },
 };
 function closeDropdowns() { $('#bell-panel').hidden = true; $('#me-panel').hidden = true; }
 
@@ -1144,35 +1219,57 @@ document.addEventListener('change', (e) => {
 /* =====================================================================
  * 智慧地圖整合服務
  * ===================================================================== */
-const CATS = {
-  vet:        { label: '獸醫院',     icon: '🏥', color: '#e53935', gq: '動物醫院' },
-  er:         { label: '24H急診',    icon: '🚑', color: '#c62828', gq: '24小時 動物醫院 急診' },
-  grooming:   { label: '寵物美容',   icon: '✂️', color: '#8e24aa', gq: '寵物美容' },
-  care:       { label: '寵物照護/旅館', icon: '🏨', color: '#1e88e5', gq: '寵物旅館 寵物安親' },
-  restaurant: { label: '寵物友善餐廳', icon: '🍽️', color: '#fb8c00', gq: '寵物友善餐廳' },
-  park:       { label: '公園/友善場所', icon: '🌳', color: '#43a047', gq: '寵物公園 狗狗公園' },
-  petshop:    { label: '寵物用品',   icon: '🛍️', color: '#6d4c41', gq: '寵物用品店' },
+/* 分類配色（Pastel）：同一服務類型固定同一顏色，標記、篩選按鈕、清單、資訊卡、圖例共用 */
+const CAT_GROUPS = {
+  vet:      { label: '動物醫院',     color: '#E98282', ink: '#A94848' },
+  groom:    { label: '寵物美容',     color: '#D9A36C', ink: '#8A5A26' },
+  shop:     { label: '寵物用品',     color: '#76A9D4', ink: '#366893' },
+  friendly: { label: '寵物友善場所', color: '#79B99A', ink: '#357556' },
+  stay:     { label: '寵物住宿',     color: '#A48CC8', ink: '#634C8C' },
+  other:    { label: '其他服務',     color: '#E4A6B8', ink: '#9C4D68' },
 };
+/* 內部分類代碼沿用舊版（家庭收藏與預約資料都存有這些代碼，請勿改名） */
+const CATS = {
+  vet:        { label: '動物醫院',     icon: 'stethoscope', group: 'vet',      gq: '動物醫院' },
+  er:         { label: '24H 動物醫院', icon: 'siren',       group: 'vet',      gq: '24小時 動物醫院' },
+  grooming:   { label: '寵物美容',     icon: 'scissors',    group: 'groom',    gq: '寵物美容' },
+  petshop:    { label: '寵物用品',     icon: 'bag',         group: 'shop',     gq: '寵物用品店' },
+  restaurant: { label: '友善餐廳',     icon: 'utensils',    group: 'friendly', gq: '寵物友善餐廳' },
+  park:       { label: '友善公園',     icon: 'trees',       group: 'friendly', gq: '寵物公園 狗狗公園' },
+  care:       { label: '寵物住宿',     icon: 'bed',         group: 'stay',     gq: '寵物旅館 寵物安親' },
+};
+Object.values(CATS).forEach((c) => { c.color = CAT_GROUPS[c.group].color; c.ink = CAT_GROUPS[c.group].ink; });
+const CAT_OTHER = { label: '其他服務', icon: 'pin', group: 'other', color: CAT_GROUPS.other.color, ink: CAT_GROUPS.other.ink };
+const catOf = (k) => CATS[k] || CAT_OTHER;
+const catVars = (c) => `--cc:${c.color};--ci:${c.ink}`;
+const BOOKABLE = ['vet', 'er', 'grooming', 'care'];
+const isMobile = () => window.matchMedia('(max-width: 860px)').matches;
+const telHref = (phone) => `tel:${String(phone).replace(/[^\d+]/g, '')}`;
+
 const DEFAULT_CENTER = CFG.DEFAULT_CENTER || [25.0336, 121.3893];
 let MP = null;          // 目前使用的地圖轉接器（Google 或 OSM）
 let gmFailed = false;   // Google Maps 載入或驗證失敗旗標
+let suppressMoveUntil = 0; // 程式自動移動地圖時，不顯示「搜尋此區域」
 const mapState = {
-  places: [], cats: new Set(['vet', 'er', 'grooming', 'care', 'restaurant', 'park']), q: '', radius: 'all', minRating: 0, openNow: false, sort: 'dist',
-  selected: null, userLoc: null, loading: false, route: null, showFav: false, center: null, zoom: 14, error: '', searched: false,
+  places: [], cats: new Set(), q: '', radius: 'all', minRating: 0, openNow: false, sort: 'dist',
+  selected: null, userLoc: null, loading: 0, route: null, showFav: false, center: null, zoom: 14, error: '', searched: false,
+  loaded: new Set(), lastBounds: null, lastCenter: null, lastZoom: 14, moved: false, areaId: 0,
+  view: 'map', legend: false, em: null, emPet: null,
 };
 const fmtKm = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`);
 const fmtMin = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} 小時 ${m % 60} 分` : `${m} 分鐘`; };
 // Google 店家資訊頁：Google 模式用 Places 回傳的 googleMapsURI；OSM 模式改用「店名＋地址」搜尋
 const gPlaceUrl = (p) => p.gmapsUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.addr || ''}`.trim())}`;
-const gmapsDir = (lat, lng, mode) =>`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=${mode}`;
+const gmapsDir = (lat, lng, mode) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=${mode}`;
 function haversine(a, b) {
   const R = 6371, rad = Math.PI / 180;
   const dLat = (b[0] - a[0]) * rad, dLng = (b[1] - a[1]) * rad;
   const x = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(x));
 }
-const refPoint = () => mapState.userLoc || (MP ? MP.center() : DEFAULT_CENTER);
-const pinHtml = (p, sel) => { const c = CATS[p.cat] || CATS.park; return `<div class="pin ${sel ? 'sel' : ''}" style="background:${c.color}"><span>${c.icon}</span></div>`; };
+// 距離基準：已定位用使用者位置；未定位時固定用「搜尋當下的地圖中心」，避免點選地點、地圖移動後距離變成 0
+const refPoint = () => mapState.userLoc || mapState.em?.ref || mapState.lastCenter || (MP ? MP.center() : DEFAULT_CENTER);
+const markerHtml = (p, sel) => { const c = catOf(p.cat); return `<div class="mk ${sel ? 'sel' : ''}" style="${catVars(c)}"><div class="mk-b">${ic(c.icon, 17)}</div>${p.is24 ? '<span class="mk-24">24H</span>' : ''}</div>`; };
 
 /* ---------- 營業時間判斷 ---------- */
 function gOpenInfo(roh) {
@@ -1206,6 +1303,8 @@ function osmOpenNow(oh) {
   }
   return result;
 }
+const OSM_DAY_ZH = { Mo: '週一', Tu: '週二', We: '週三', Th: '週四', Fr: '週五', Sa: '週六', Su: '週日', PH: '國定假日' };
+const osmHoursZh = (s) => String(s).replace(/24\/7/g, '24 小時營業').replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b/g, (d) => OSM_DAY_ZH[d]).replace(/\b(off|closed)\b/gi, '公休').split(';').map((x) => x.trim()).filter(Boolean);
 
 /* ---------- 共用：OSRM 路線（Google 失敗時的備援 / OSM 模式） ---------- */
 async function osrmRoute(from, to, mode) {
@@ -1233,7 +1332,7 @@ function osrmStepText(s) {
     default: return `${dir}${road}`;
   }
 }
-const ROUTE_COLOR = { car: '#1a73e8', foot: '#43a047', bike: '#fb8c00' };
+const ROUTE_COLOR = { car: '#5B8FC7', foot: '#4F9C77', bike: '#C98A4B' };
 
 /* ---------- 轉接器：Google Maps ---------- */
 function loadGoogle(key) {
@@ -1241,7 +1340,7 @@ function loadGoogle(key) {
     if (window.google?.maps?.importLibrary) return resolve();
     window.__gmReady = () => resolve();
     window.gm_authFailure = () => {
-      gmFailed = true; toast('⚠️ Google Maps 金鑰驗證失敗，已改用 OpenStreetMap');
+      gmFailed = true; toast('Google Maps 金鑰驗證失敗，已改用 OpenStreetMap');
       if (currentRoute() === 'map') { MP = null; render(); }
     };
     const s = document.createElement('script');
@@ -1264,9 +1363,10 @@ function guessCatG(types = [], name = '') {
 function normG(pl, cat) {
   const { openNow, is24 } = gOpenInfo(pl.regularOpeningHours);
   const wd = pl.regularOpeningHours?.weekdayDescriptions || [];
-  const c = cat === 'vet' && is24 ? 'er' : cat;
+  // 24H 只依 Google 營業時間判定；以「24小時」關鍵字搜到、但營業時間無法確認的醫院一律視為一般動物醫院
+  const c = (cat === 'vet' || cat === 'er') ? (is24 ? 'er' : 'vet') : cat;
   return {
-    id: 'g:' + pl.id, src: 'google', cat: c, name: pl.displayName || '（未命名）', lat: pl.location.lat(), lng: pl.location.lng(),
+    id: 'g:' + pl.id, gid: pl.id, src: 'google', cat: c, name: pl.displayName || '（未命名）', lat: pl.location.lat(), lng: pl.location.lng(),
     addr: (pl.formattedAddress || '').replace(/^\d{3,6}台灣/, '').replace(/^台灣/, ''), phone: pl.nationalPhoneNumber || '',
     rating: pl.rating ?? null, ratingCount: pl.userRatingCount || 0, openNow, is24,
     today: wd[(new Date().getDay() + 6) % 7] || '', hoursText: wd.join('\n'), website: pl.websiteURI || '', gmapsUrl: pl.googleMapsURI || '',
@@ -1281,23 +1381,32 @@ const GoogleAdapter = {
     const { AdvancedMarkerElement } = await google.maps.importLibrary('marker');
     const { Place } = await google.maps.importLibrary('places');
     this.lib = { AdvancedMarkerElement, Place };
-    this.map = new Map(el, { center: { lat: center[0], lng: center[1] }, zoom, mapId: 'DEMO_MAP_ID', mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false, gestureHandling: 'greedy', zoomControl: true });
-    this.markers = [];
-    this.map.addListener('idle', () => { mapState.center = this.center(); mapState.zoom = this.map.getZoom(); });
+    this.map = new Map(el, { center: { lat: center[0], lng: center[1] }, zoom, mapId: 'DEMO_MAP_ID', mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false, gestureHandling: 'greedy', zoomControl: !isMobile() });
+    this.markers = []; this.byId = new Map(); this.sig = '';
+    this.map.addListener('idle', () => onMapMoved());
+    this.map.addListener('click', () => onMapBlankClick());
     await new Promise((r) => { google.maps.event.addListenerOnce(this.map, 'idle', r); setTimeout(r, 3000); });
   },
   center() { const c = this.map.getCenter(); return [c.lat(), c.lng()]; },
   zoom() { return this.map.getZoom(); },
   bounds() { const b = this.map.getBounds(); if (!b) return null; const ne = b.getNorthEast(), sw = b.getSouthWest(); return { s: sw.lat(), w: sw.lng(), n: ne.lat(), e: ne.lng() }; },
-  setView(ll, z) { this.map.setCenter({ lat: ll[0], lng: ll[1] }); if (z) this.map.setZoom(z); },
-  fitBounds(b) { this.map.fitBounds({ south: b.s, west: b.w, north: b.n, east: b.e }); },
+  setView(ll, z) { suppressMoveUntil = Date.now() + 1500; this.map.setCenter({ lat: ll[0], lng: ll[1] }); if (z) this.map.setZoom(z); },
+  panBy(x, y) { suppressMoveUntil = Date.now() + 1500; this.map.panBy(x, y); },
+  fitBounds(b) { suppressMoveUntil = Date.now() + 1500; this.map.fitBounds({ south: b.s, west: b.w, north: b.n, east: b.e }); },
   setMarkers(places, selId, onClick) {
-    this.markers.forEach((m) => { m.map = null; });
-    this.markers = places.map((p) => {
-      const d = document.createElement('div'); d.innerHTML = pinHtml(p, p.id === selId);
-      const m = new this.lib.AdvancedMarkerElement({ map: this.map, position: { lat: p.lat, lng: p.lng }, content: d.firstChild, title: p.name, zIndex: p.id === selId ? 999 : 1 });
-      m.addListener('click', () => onClick(p.id)); return m;
-    });
+    const sig = places.map((p) => p.id).join('|');
+    if (sig !== this.sig) {
+      this.markers.forEach((m) => { m.map = null; });
+      this.byId = new Map();
+      this.markers = places.map((p) => {
+        const d = document.createElement('div'); d.innerHTML = markerHtml(p, false);
+        const m = new this.lib.AdvancedMarkerElement({ map: this.map, position: { lat: p.lat, lng: p.lng }, content: d.firstChild, title: p.name });
+        m.addListener('click', () => { this.lastMarkerClick = Date.now(); onClick(p.id); });
+        this.byId.set(p.id, m); return m;
+      });
+      this.sig = sig;
+    }
+    this.byId.forEach((m, id) => { const on = id === selId; m.content.classList.toggle('sel', on); m.zIndex = on ? 999 : null; });
   },
   setUser(ll) {
     if (this.userM) this.userM.map = null;
@@ -1328,17 +1437,26 @@ const GoogleAdapter = {
     if (vp) { const ne = vp.getNorthEast(), sw = vp.getSouthWest(); return { bounds: { s: sw.lat(), w: sw.lng(), n: ne.lat(), e: ne.lng() } }; }
     return { center: [places[0].location.lat(), places[0].location.lng()] };
   },
+  // 寵物友善欄位屬於 Places 進階資料，只在使用者打開友善場所資訊卡時才查一次
+  async petInfo(p) {
+    if (!p.gid) return {};
+    const place = new this.lib.Place({ id: p.gid });
+    await place.fetchFields({ fields: ['allowsDogs', 'hasOutdoorSeating'] });
+    return { enter: place.allowsDogs ?? null, outdoor: place.hasOutdoorSeating ?? null };
+  },
   async route(from, to, mode) {
-    this.clearRoute();
+    this.clearRoute(); suppressMoveUntil = Date.now() + 2500;
     try {
       const { DirectionsService, DirectionsRenderer } = await google.maps.importLibrary('routes');
       const res = await new DirectionsService().route({ origin: { lat: from[0], lng: from[1] }, destination: { lat: to[0], lng: to[1] }, travelMode: { car: 'DRIVING', foot: 'WALKING', bike: 'BICYCLING' }[mode] });
+      suppressMoveUntil = Date.now() + 2500;
       this.renderer = new DirectionsRenderer({ map: this.map, directions: res, suppressMarkers: true, polylineOptions: { strokeColor: ROUTE_COLOR[mode], strokeWeight: 6, strokeOpacity: 0.9 } });
       const leg = res.routes[0].legs[0];
       return { distance: leg.distance.value, duration: leg.duration.value, steps: leg.steps.map((s) => ({ text: s.instructions.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), dist: s.distance.value })), provider: 'Google Directions' };
     } catch (e) {
       console.warn('[Directions] 改用 OSRM', e);
       const r = await osrmRoute(from, to, mode);
+      suppressMoveUntil = Date.now() + 2500;
       this.poly = new google.maps.Polyline({ map: this.map, path: r.coords.map(([lat, lng]) => ({ lat, lng })), strokeColor: ROUTE_COLOR[mode], strokeWeight: 6, strokeOpacity: 0.9 });
       const bb = new google.maps.LatLngBounds(); r.coords.forEach(([lat, lng]) => bb.extend({ lat, lng })); this.map.fitBounds(bb, 60);
       r.provider = 'OSRM（Google Directions 未啟用時備援）'; return r;
@@ -1352,7 +1470,8 @@ const GoogleAdapter = {
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 function classifyOsm(t) {
   const name = t.name || '';
-  if (t.amenity === 'veterinary') return /24\/7/.test(t.opening_hours || '') || /急診|24/.test(name) ? 'er' : 'vet';
+  // 只有 opening_hours 明確標示 24/7 才視為 24 小時動物醫院（不以店名猜測）
+  if (t.amenity === 'veterinary') return /24\/7/.test(t.opening_hours || '') ? 'er' : 'vet';
   if (t.shop === 'pet_grooming' || t.amenity === 'animal_grooming') return 'grooming';
   if (t.amenity === 'animal_boarding' || t.amenity === 'animal_shelter') return 'care';
   if (t.shop === 'pet') return /美容/.test(name) ? 'grooming' : 'petshop';
@@ -1363,6 +1482,21 @@ function classifyOsm(t) {
 function addrOsm(t) {
   if (t['addr:full']) return t['addr:full'];
   return [t['addr:city'], t['addr:district'], t['addr:suburb'], t['addr:street'] || t['addr:place'], t['addr:housenumber'] ? t['addr:housenumber'] + '號' : ''].filter(Boolean).join('');
+}
+/* OSM 寵物友善標籤 → 介面欄位；沒有對應標籤的一律為 null（顯示「尚無資料」） */
+function petInfoOsm(t) {
+  const dog = t.dog || t.pets || '';
+  const yn = (v) => (v === 'yes' ? true : v === 'no' ? false : null);
+  return {
+    enter: t.leisure === 'dog_park' || ['yes', 'leashed', 'designated'].includes(dog) ? true : ['no', 'outside'].includes(dog) ? false : null,
+    outsideOnly: dog === 'outside',
+    floor: null,
+    leash: dog === 'leashed' ? true : null,
+    food: null,
+    outdoor: yn(t.outdoor_seating),
+    water: yn(t.drinking_water),
+    size: null,
+  };
 }
 const OsmAdapter = {
   name: 'osm',
@@ -1376,20 +1510,28 @@ const OsmAdapter = {
     L.control.layers({ 'OpenStreetMap': osm, 'Esri 街道圖': esri }, null, { position: 'bottomright' }).addTo(this.map);
     L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(this.map);
     this.layer = L.layerGroup().addTo(this.map);
-    this.map.on('moveend', () => { mapState.center = this.center(); mapState.zoom = this.map.getZoom(); });
+    this.byId = new Map(); this.sig = '';
+    this.map.on('moveend', () => onMapMoved());
+    this.map.on('click', () => onMapBlankClick());
   },
   center() { const c = this.map.getCenter(); return [c.lat, c.lng]; },
   zoom() { return this.map.getZoom(); },
   bounds() { const b = this.map.getBounds(); return { s: b.getSouth(), w: b.getWest(), n: b.getNorth(), e: b.getEast() }; },
-  setView(ll, z) { this.map.setView(ll, z || this.map.getZoom()); },
-  fitBounds(b) { this.map.fitBounds([[b.s, b.w], [b.n, b.e]], { maxZoom: 16 }); },
+  setView(ll, z) { suppressMoveUntil = Date.now() + 1500; this.map.setView(ll, z || this.map.getZoom()); },
+  panBy(x, y) { suppressMoveUntil = Date.now() + 1500; this.map.panBy([x, y]); },
+  fitBounds(b) { suppressMoveUntil = Date.now() + 1500; this.map.fitBounds([[b.s, b.w], [b.n, b.e]], { maxZoom: 16 }); },
   setMarkers(places, selId, onClick) {
-    this.layer.clearLayers();
-    places.forEach((p) => {
-      const sel = p.id === selId;
-      L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', iconSize: sel ? [46, 46] : [36, 36], iconAnchor: sel ? [23, 46] : [18, 36], html: pinHtml(p, sel) }), zIndexOffset: sel ? 1000 : 0, title: p.name })
-        .on('click', () => onClick(p.id)).addTo(this.layer);
-    });
+    const sig = places.map((p) => p.id).join('|');
+    if (sig !== this.sig) {
+      this.layer.clearLayers(); this.byId = new Map();
+      places.forEach((p) => {
+        const m = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: 'mk-wrap', iconSize: [34, 42], iconAnchor: [17, 42], html: markerHtml(p, false) }), title: p.name, riseOnHover: true })
+          .on('click', () => { this.lastMarkerClick = Date.now(); onClick(p.id); }).addTo(this.layer);
+        this.byId.set(p.id, m);
+      });
+      this.sig = sig;
+    }
+    this.byId.forEach((m, id) => { const on = id === selId; m.getElement()?.firstElementChild?.classList.toggle('sel', on); m.setZIndexOffset(on ? 1000 : 0); });
   },
   setUser(ll) {
     if (this.userM) this.userM.remove();
@@ -1420,7 +1562,8 @@ const OsmAdapter = {
       const name = t['name:zh'] || t.name || `${CATS[cat].label}（未命名）`;
       const key = name + lat.toFixed(4) + lng.toFixed(4); if (seen.has(key)) return null; seen.add(key);
       return { id: `osm:${el.type}/${el.id}`, src: 'osm', cat, name, lat, lng, addr: addrOsm(t), phone: t.phone || t['contact:phone'] || '', rating: null, ratingCount: 0,
-        openNow: osmOpenNow(t.opening_hours), is24: /24\/7/.test(t.opening_hours || ''), today: '', hoursText: t.opening_hours || '', website: t.website || t['contact:website'] || '', gmapsUrl: '' };
+        openNow: osmOpenNow(t.opening_hours), is24: /24\/7/.test(t.opening_hours || ''), today: '', hoursText: t.opening_hours || '', website: t.website || t['contact:website'] || '', gmapsUrl: '',
+        pf: ['restaurant', 'park'].includes(cat) ? petInfoOsm(t) : null };
     }).filter(Boolean);
   },
   async textSearch(text) {
@@ -1436,8 +1579,9 @@ const OsmAdapter = {
     this.routeLayer = L.layerGroup([
       L.polyline(r.coords, { color: '#fff', weight: 10, opacity: 0.9 }),
       L.polyline(r.coords, { color: ROUTE_COLOR[mode], weight: 6, opacity: 0.95, dashArray: mode === 'foot' ? '2 9' : null }),
-      L.circleMarker(from, { radius: 6, color: '#fff', weight: 2, fillColor: '#222', fillOpacity: 1 }).bindTooltip('起點'),
+      L.circleMarker(from, { radius: 6, color: '#fff', weight: 2, fillColor: '#33413a', fillOpacity: 1 }).bindTooltip('起點'),
     ]).addTo(this.map);
+    suppressMoveUntil = Date.now() + 1500;
     this.map.fitBounds(L.latLngBounds(r.coords), { padding: [60, 60] });
     return r;
   },
@@ -1455,25 +1599,30 @@ VIEWS.map = () => `<div class="map-layout">
   <div class="map-panel">
     <div class="sec">
       <div class="row" style="gap:6px"><b>搜尋結果</b><span class="provider" id="map-provider"></span><span class="spacer"></span>
-        <select class="select" id="map-sort" style="padding:4px 8px;font-size:13px"><option value="dist">依距離</option><option value="rating">依評價</option><option value="name">依名稱</option></select></div>
+        <label class="sort-sel">${ic('sort', 15)}<select class="select" id="map-sort" aria-label="排序"><option value="dist">依距離</option><option value="rating">依評價</option><option value="name">依名稱</option></select></label></div>
       <div class="filters">
-        <select class="select" id="map-radius" title="距離"><option value="all">距離不限</option><option value="1">1 km 內</option><option value="3">3 km 內</option><option value="5">5 km 內</option><option value="10">10 km 內</option></select>
-        <select class="select" id="map-rating" title="評價"><option value="0">評價不限</option><option value="3.5">★ 3.5 以上</option><option value="4">★ 4.0 以上</option><option value="4.5">★ 4.5 以上</option></select>
-        <label class="select row" style="gap:4px;font-size:13px;cursor:pointer"><input type="checkbox" id="map-open"> 營業中</label>
+        <select class="select" id="map-radius" aria-label="距離"><option value="all">距離不限</option><option value="1">1 km 內</option><option value="3">3 km 內</option><option value="5">5 km 內</option><option value="10">10 km 內</option></select>
+        <select class="select" id="map-rating" aria-label="評價"><option value="0">評價不限</option><option value="3.5">3.5 星以上</option><option value="4">4.0 星以上</option><option value="4.5">4.5 星以上</option></select>
+        <label class="select check"><input type="checkbox" id="map-open"> 營業中</label>
       </div>
-      <div class="small muted" id="map-count"></div>
+      <div class="map-count" id="map-count"></div>
     </div>
     <div class="place-list" id="map-list"></div>
   </div>
   <div class="map-wrap">
     <div id="map"></div>
     <div class="map-top">
-      <div class="map-search">🔍<input id="map-q" placeholder="搜尋 龜山區／林口區 附近醫療與美容…" value="${esc(mapState.q)}" enterkeyhint="search"><button class="btn primary sm" data-act="map-go">搜尋</button></div>
+      <div class="map-search">${ic('search', 18)}<input id="map-q" placeholder="搜尋店名或地區，例如：林口區" value="${esc(mapState.q)}" enterkeyhint="search" aria-label="搜尋地點">
+        <button class="icon-btn q-clear" id="map-q-clear" data-act="map-clear-q" title="清除搜尋" aria-label="清除搜尋" ${mapState.q ? '' : 'hidden'}>${ic('x', 16)}</button>
+        <button class="btn primary sm" data-act="map-go">搜尋</button></div>
       <div class="chips" id="map-chips"></div>
     </div>
-    <button class="btn sm map-area-btn" data-act="map-search-area">🔄 搜尋此區域</button>
-    <button class="map-loc-btn" data-act="map-locate" title="定位到目前位置">🎯</button>
+    <button class="btn sm map-area-btn" id="map-area-btn" data-act="map-search-area" hidden>${ic('refresh', 15)} 搜尋此區域</button>
     <div class="map-status" id="map-status" hidden></div>
+    <button class="map-fab map-loc-btn" data-act="map-locate" title="定位到目前位置" aria-label="定位到目前位置">${ic('locate', 21)}</button>
+    <button class="map-fab map-legend-btn" data-act="map-legend" title="圖例" aria-label="圖例">${ic('layers', 19)}<span>圖例</span></button>
+    <div class="map-legend" id="map-legend" hidden></div>
+    <div class="map-seg" id="map-seg"></div>
     <div id="place-card"></div>
   </div>
 </div>`;
@@ -1484,7 +1633,7 @@ async function mountMap() {
   const el = $('#map'); const center = mapState.center || mapState.userLoc || DEFAULT_CENTER;
   const useG = !!getKey() && !gmFailed;
   let adapter = Object.create(useG ? GoogleAdapter : OsmAdapter);
-  setStatus(useG ? '🗺️ 載入 Google Maps…' : '');
+  setStatus(useG ? '載入 Google Maps…' : '', true);
   mapMounting = true;
   try { await adapter.init(el, center, mapState.zoom); }
   catch (e) {
@@ -1498,17 +1647,15 @@ async function mountMap() {
   bindMapInputs();
   if (mapState.userLoc) MP.setUser(mapState.userLoc);
   // 換了地圖供應商時，清掉另一來源的結果
-  if (mapState.places.length && mapState.places[0].src !== MP.name) { mapState.places = []; mapState.selected = null; mapState.searched = false; }
-  mapState.route = null;
+  if (mapState.places.length && mapState.places[0].src !== MP.name) { mapState.places = []; mapState.selected = null; mapState.searched = false; mapState.loaded = new Set(); mapState.em = null; }
+  mapState.route = null; mapState.moved = false;
   renderMapAll();
-  if (!mapState.searched) {
-    if (!mapState.userLoc && !mapState.center) await locateUser(false);
-    searchArea();
-  }
+  // 展示 / 截圖用網址參數（?demo=route / ?demo=book）：自動查詢動物醫院
+  if (/demo=(route|book)/.test(location.search) && !mapState.searched) { mapState.cats.add('vet'); mapState.cats.add('er'); searchArea(); }
 }
 function bindMapInputs() {
   const q = $('#map-q');
-  q.addEventListener('input', () => { mapState.q = q.value; renderMapList(); });
+  q.addEventListener('input', () => { mapState.q = q.value; $('#map-q-clear').hidden = !q.value; renderMapList(); });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); actions['map-go'](); } });
   const bind = (id, k, fn) => { const el = $(id); el.value = String(mapState[k]); el.addEventListener('change', () => { mapState[k] = fn(el); renderMapList(); }); };
   bind('#map-sort', 'sort', (el) => el.value);
@@ -1516,47 +1663,81 @@ function bindMapInputs() {
   bind('#map-rating', 'minRating', (el) => Number(el.value));
   const o = $('#map-open'); o.checked = mapState.openNow; o.addEventListener('change', () => { mapState.openNow = o.checked; renderMapList(); });
 }
-function setStatus(msg) { const s = $('#map-status'); if (!s) return; s.hidden = !msg; s.innerHTML = msg || ''; }
+function setStatus(msg, spin = false) { const s = $('#map-status'); if (!s) return; s.hidden = !msg; s.innerHTML = msg ? `${spin ? ic('loader', 15, 'spin') : ''}<span>${esc(msg)}</span>` : ''; renderAreaBtn(); }
+function onMapMoved() {
+  if (!MP) return;
+  mapState.center = MP.center(); mapState.zoom = MP.zoom();
+  if (Date.now() < suppressMoveUntil || !mapState.lastCenter || mapState.em) return;
+  const b = MP.bounds(); if (!b) return;
+  const span = haversine([b.s, b.w], [b.n, b.e]);
+  const show = haversine(mapState.lastCenter, mapState.center) > span * 0.18 || Math.abs(mapState.zoom - mapState.lastZoom) >= 2;
+  if (show !== mapState.moved) { mapState.moved = show; renderAreaBtn(); }
+}
+function onMapBlankClick() {
+  if (Date.now() - (MP?.lastMarkerClick || 0) < 400) return;
+  let changed = false;
+  if (mapState.legend) { mapState.legend = false; changed = true; }
+  if (mapState.selected) { mapState.selected = null; clearRoute(); changed = true; }
+  if (changed) { renderPlaceCard(); renderMapList(); renderMapChrome(); }
+}
+function renderAreaBtn() {
+  const btn = $('#map-area-btn'); if (!btn) return;
+  const statusOn = !$('#map-status')?.hidden;
+  btn.hidden = !(mapState.moved && !mapState.loading && !statusOn && mapState.cats.size && !mapState.showFav && !mapState.em);
+}
 function toggleCat(k) {
-  if (k === 'fav') mapState.showFav = !mapState.showFav;
-  else {
-    mapState.showFav = false;
-    const had = mapState.cats.has(k); had ? mapState.cats.delete(k) : mapState.cats.add(k);
-    // Google 模式下每個分類需要另外查詢 Places，新開啟的分類自動補查
-    if (!had && MP?.name === 'google' && !mapState.places.some((p) => p.cat === k)) { searchArea(); return; }
+  mapState.em = null;
+  if (k === 'fav') { mapState.showFav = !mapState.showFav; renderMapAll(); return; }
+  mapState.showFav = false;
+  const had = mapState.cats.has(k); had ? mapState.cats.delete(k) : mapState.cats.add(k);
+  if (!had) {
+    // 第一次選分類才開始查詢；Google 模式每個分類需另外查詢 Places，只補查新開啟的分類
+    if (!mapState.searched) { searchArea(); return; }
+    if (MP?.name === 'google' && !mapState.loaded.has(k) && mapState.lastBounds) { runSearch(mapState.lastBounds, [k], false); return; }
   }
   renderMapAll();
 }
 function locateUser(fly) {
   return new Promise((resolve) => {
-    if (!navigator.geolocation) { if (fly) toast('此瀏覽器不支援定位'); return resolve(); }
-    setStatus('📍 取得目前位置中…');
+    if (!navigator.geolocation) { if (fly) toast('此瀏覽器不支援定位'); return resolve(false); }
+    setStatus('取得目前位置中…', true);
     navigator.geolocation.getCurrentPosition((pos) => {
       mapState.userLoc = [pos.coords.latitude, pos.coords.longitude]; setStatus('');
-      if (MP) { MP.setUser(mapState.userLoc); MP.setView(mapState.userLoc, 15); if (fly) searchArea(); }
-      resolve();
+      if (MP) { MP.setUser(mapState.userLoc); MP.setView(mapState.userLoc, 15); if (fly && mapState.cats.size && !mapState.em) searchArea(); else renderMapList(); }
+      resolve(true);
     }, (err) => {
       setStatus('');
-      if (fly) toast('無法取得定位：' + (err.code === 1 ? '權限被拒絕' : err.message) + '（請以 http://localhost 開啟並允許定位）');
-      resolve();
+      if (fly) toast('無法取得定位：' + (err.code === 1 ? '定位權限被拒絕，請在瀏覽器設定中允許' : err.message));
+      resolve(false);
     }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
   });
 }
 async function searchArea() {
   if (!MP) return;
+  if (!mapState.cats.size) { toast('請先選擇要查詢的服務分類'); return; }
   let b = MP.bounds(); if (!b) return;
   if (b.n - b.s > 0.12 || b.e - b.w > 0.12) { const [lat, lng] = MP.center(); b = { s: lat - 0.05, n: lat + 0.05, w: lng - 0.06, e: lng + 0.06 }; toast('範圍較大，僅查詢地圖中心附近約 5 公里'); }
-  mapState.loading = true; mapState.error = ''; mapState.searched = true;
-  setStatus(MP.name === 'google' ? '🔎 透過 Google Places 查詢中…' : '🔎 查詢 OpenStreetMap 地點中…'); renderMapList();
+  await runSearch(b, MP.name === 'google' ? [...mapState.cats] : null, true);
+}
+/* replace=true：查詢新區域（取代結果）；false：同一區域補查分類（合併結果） */
+async function runSearch(b, cats, replace) {
   const which = MP.name;
+  if (replace) { mapState.areaId++; mapState.lastBounds = b; mapState.lastCenter = MP.center(); mapState.lastZoom = MP.zoom(); mapState.moved = false; }
+  const area = mapState.areaId;
+  mapState.loading++; mapState.error = ''; mapState.searched = true;
+  setStatus(which === 'google' ? '透過 Google Places 查詢中…' : '查詢 OpenStreetMap 地點中…', true); renderMapList();
   try {
-    const cats = MP.name === 'google' ? [...mapState.cats] : Object.keys(CATS);
     const res = await MP.search(cats, b);
-    if (!MP || MP.name !== which) return;
-    mapState.places = res;
-    setStatus(`找到 ${res.length} 個地點`); setTimeout(() => setStatus(''), 2200);
-  } catch (e) { mapState.error = e.message; setStatus(''); }
-  mapState.loading = false;
+    if (!MP || MP.name !== which || area !== mapState.areaId) return;
+    if (replace) { mapState.places = res; mapState.loaded = new Set(cats || Object.keys(CATS)); }
+    else {
+      res.forEach((p) => { const i = mapState.places.findIndex((x) => x.id === p.id); if (i < 0) mapState.places.push(p); else if (p.cat === 'er') mapState.places[i] = p; });
+      cats.forEach((k) => mapState.loaded.add(k));
+    }
+  } catch (e) { if (area === mapState.areaId) mapState.error = e.message; }
+  finally { mapState.loading = Math.max(0, mapState.loading - 1); }
+  if (area !== mapState.areaId) return;
+  setStatus('');
   renderMapAll();
   if (/demo=route/.test(location.search) && !mapState._demoDone) { // 展示 / 截圖用：自動選取最近的動物醫院並規劃路線
     mapState._demoDone = true;
@@ -1574,27 +1755,30 @@ async function searchArea() {
   }
 }
 async function textSearch(text) {
-  const local = mapState.places.filter((p) => p.name.includes(text));
+  if (!MP) return;
+  const local = mapState.places.filter((p) => p.name.includes(text) && mapState.cats.has(p.cat));
   if (local.length) { selectPlace(local[0].id, true); return; }
-  setStatus('🔎 搜尋中…');
+  setStatus('搜尋中…', true);
   try {
     const r = await MP.textSearch(text);
     setStatus('');
-    if (!r) { toast('找不到這個地點'); return; }
+    if (!r) { toast('找不到這個地點，請換個關鍵字試試'); return; }
     if (r.places) {
       r.places.forEach((p) => { if (!mapState.places.some((x) => x.id === p.id)) mapState.places.push(p); mapState.cats.add(p.cat); });
-      mapState.q = ''; $('#map-q').value = ''; mapState.showFav = false;
-      selectPlace(r.places[0].id, true); return;
+      mapState.searched = true; mapState.q = ''; $('#map-q').value = ''; $('#map-q-clear').hidden = true; mapState.showFav = false; mapState.em = null;
+      renderMapChips(); selectPlace(r.places[0].id, true); return;
     }
     if (r.bounds) MP.fitBounds(r.bounds); else MP.setView(r.center, 15);
-    mapState.q = ''; $('#map-q').value = '';
-    setTimeout(searchArea, 400);
+    mapState.q = ''; $('#map-q').value = ''; $('#map-q-clear').hidden = true;
+    if (mapState.cats.size) setTimeout(searchArea, 400);
+    else { renderMapList(); toast(`已移動到「${text}」，請選擇要查詢的服務分類`); }
   } catch (e) { setStatus(''); toast('搜尋失敗：' + e.message); }
 }
+const filtersActive = () => !!(mapState.q || mapState.radius !== 'all' || mapState.minRating || mapState.openNow);
 function filteredPlaces() {
   const ref = refPoint();
   let arr = mapState.showFav ? db.favorites.map((f) => ({ ...f })) : mapState.places.filter((p) => mapState.cats.has(p.cat));
-  if (mapState.q) arr = arr.filter((p) => (p.name + p.addr).toLowerCase().includes(mapState.q.toLowerCase()));
+  if (mapState.q) arr = arr.filter((p) => (p.name + (p.addr || '')).toLowerCase().includes(mapState.q.toLowerCase()));
   arr.forEach((p) => { p.dist = haversine(ref, [p.lat, p.lng]); });
   if (mapState.radius !== 'all') arr = arr.filter((p) => p.dist <= Number(mapState.radius));
   if (mapState.minRating) arr = arr.filter((p) => p.rating != null && p.rating >= mapState.minRating);
@@ -1602,85 +1786,173 @@ function filteredPlaces() {
   const by = { dist: (a, b) => a.dist - b.dist, rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1) || a.dist - b.dist, name: (a, b) => a.name.localeCompare(b.name, 'zh-Hant') }[mapState.sort];
   return arr.sort(by);
 }
-function renderMapAll() { renderMapChips(); renderMapList(); renderPlaceCard(); }
+const findPlace = (id) => mapState.places.find((x) => x.id === id) || mapState.em?.all?.find((x) => x.id === id) || db.favorites.find((x) => x.id === id);
+
+function renderMapAll() { renderMapChips(); renderMapList(); renderPlaceCard(); renderMapChrome(); }
 function renderMapChips() {
   const el = $('#map-chips'); if (!el) return;
   const counts = {}; mapState.places.forEach((p) => { counts[p.cat] = (counts[p.cat] || 0) + 1; });
-  el.innerHTML = Object.entries(CATS).map(([k, c]) => `<button class="chip ${!mapState.showFav && mapState.cats.has(k) ? 'on' : ''}" data-act="map-cat" data-id="${k}">${c.icon} ${c.label}${counts[k] ? `<span class="cnt">${counts[k]}</span>` : ''}</button>`).join('') +
-    `<button class="chip ${mapState.showFav ? 'on' : ''}" data-act="map-cat" data-id="fav">⭐ 家庭收藏<span class="cnt">${db.favorites.length}</span></button>`;
+  el.innerHTML = `<button class="chip em-chip ${mapState.em ? 'on' : ''}" data-act="map-em">${ic('heartPulse', 16)}緊急醫療</button>` +
+    Object.entries(CATS).map(([k, c]) => `<button class="chip ${!mapState.showFav && !mapState.em && mapState.cats.has(k) ? 'on' : ''}" style="${catVars(c)}" data-act="map-cat" data-id="${k}" aria-pressed="${mapState.cats.has(k)}"><span class="chip-i">${ic(c.icon, 13)}</span>${c.label}${counts[k] && mapState.cats.has(k) ? `<span class="cnt">${counts[k]}</span>` : ''}</button>`).join('') +
+    `<button class="chip fav-chip ${mapState.showFav ? 'on' : ''}" data-act="map-cat" data-id="fav"><span class="chip-i">${ic('heart', 13, 'fill')}</span>家庭收藏<span class="cnt">${db.favorites.length}</span></button>`;
   const pv = $('#map-provider');
   if (pv && MP) { pv.className = 'provider ' + (MP.name === 'google' ? 'g' : 'o'); pv.textContent = MP.name === 'google' ? 'Google Maps' : 'OpenStreetMap'; }
 }
+function renderMapChrome() {
+  const lay = $('.map-layout'); if (!lay) return;
+  lay.classList.toggle('view-list', mapState.view === 'list');
+  lay.classList.toggle('em-mode', !!mapState.em);
+  $('.map-wrap').classList.toggle('has-card', !!mapState.selected);
+  const n = mapState.em ? (mapState.em.all?.length || 0) : (mapState.cats.size || mapState.showFav ? filteredPlaces().length : 0);
+  $('#map-seg').innerHTML = `<button class="${mapState.view === 'map' ? 'on' : ''}" data-act="map-view" data-id="map">${ic('map', 16)}地圖</button><button class="${mapState.view === 'list' ? 'on' : ''}" data-act="map-view" data-id="list">${ic('list', 16)}清單${n ? `<span class="cnt">${n}</span>` : ''}</button>`;
+  const lg = $('#map-legend'); lg.hidden = !mapState.legend;
+  if (mapState.legend) {
+    const groups = Object.entries(CAT_GROUPS).filter(([g]) => g !== 'other' || mapState.places.some((p) => !CATS[p.cat]));
+    lg.innerHTML = `<div class="lg-h">服務分類圖例<button class="icon-btn" data-act="map-legend" aria-label="關閉圖例">${ic('x', 16)}</button></div>` + groups.map(([g, G]) => {
+      const subs = Object.values(CATS).filter((c) => c.group === g);
+      return `<div class="lg-row" style="${catVars(G)}"><span class="lg-dot">${ic(subs[0]?.icon || 'pin', 13)}</span><div><b>${G.label}</b>${subs.length > 1 || (subs[0] && subs[0].label !== G.label) ? `<div class="small muted">${subs.map((c) => c.label).join('、')}</div>` : ''}</div></div>`;
+    }).join('') + `<div class="lg-row"><span class="lg-dot mk-24-demo">24H</span><div class="small muted">營業時間確認為 24 小時</div></div>`;
+  }
+  renderAreaBtn();
+}
+const skeleton = () => Array.from({ length: 4 }, () => '<div class="place skel"><div class="pi"></div><div style="flex:1"><i></i><i style="width:60%"></i></div></div>').join('');
+function placeRow(p) {
+  const c = catOf(p.cat);
+  const status = p.is24 ? '<span class="st open">24 小時營業</span>' : p.openNow === true ? '<span class="st open">營業中</span>' : p.openNow === false ? '<span class="st closed">休息中</span>' : '';
+  return `<div class="place ${mapState.selected?.id === p.id ? 'sel' : ''}" style="${catVars(c)}" data-act="map-select" data-id="${esc(p.id)}">
+    <div class="pi">${ic(c.icon, 18)}</div>
+    <div class="pb"><div class="pn">${esc(p.name)}</div>
+      <div class="pm"><span class="pc-cat">${c.label}</span>${p.rating != null ? `<span class="stars">${ic('star', 13, 'fill')}${p.rating.toFixed(1)}</span><span class="muted">(${p.ratingCount})</span>` : ''}${status}</div>
+      ${p.addr ? `<div class="pa">${esc(p.addr)}</div>` : ''}</div>
+    <div class="pr"><span class="pd">${fmtKm(p.dist)}</span>${p.phone ? `<a class="call-mini" href="${telHref(p.phone)}" data-act="map-call" title="撥打 ${esc(p.phone)}" aria-label="撥打電話">${ic('phone', 15)}</a>` : ''}</div></div>`;
+}
 function renderMapList() {
   const list = $('#map-list'); if (!list) return;
-  const arr = filteredPlaces();
   const cnt = $('#map-count');
-  const noRatingHint = mapState.minRating && MP?.name === 'osm' ? '<div style="color:var(--danger)">OpenStreetMap 無評價資料，請設定 Google Maps API Key 以使用評價篩選。</div>' : '';
-  cnt.innerHTML = mapState.loading ? '查詢中…' : mapState.error ? `<span style="color:var(--danger)">${esc(mapState.error)}</span> <button class="btn sm" data-act="map-search-area">重試</button>`
-    : `${mapState.showFav ? '家庭收藏' : '此區域'} ${arr.length} 個地點・距離以${mapState.userLoc ? '你的位置' : '地圖中心'}計算${noRatingHint}`;
-  list.innerHTML = arr.map((p) => {
-    const c = CATS[p.cat] || CATS.park;
-    return `<div class="place ${mapState.selected?.id === p.id ? 'sel' : ''}" data-act="map-select" data-id="${esc(p.id)}">
-      <div class="pi" style="background:${c.color}1f">${c.icon}</div>
-      <div style="flex:1;min-width:0"><div class="pn">${esc(p.name)}</div>
-        <div class="small muted">${p.rating != null ? `<span class="stars">★ ${p.rating.toFixed(1)}</span> (${p.ratingCount})・` : ''}${c.label}${p.is24 ? '・24H' : ''}</div>
-        ${p.addr ? `<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.addr)}</div>` : ''}
-        ${p.openNow === true ? '<span class="small" style="color:var(--primary-d)">● 營業中</span>' : p.openNow === false ? '<span class="small" style="color:var(--danger)">● 休息中</span>' : ''}</div>
-      <div class="small muted" style="white-space:nowrap">${fmtKm(p.dist)}</div></div>`;
-  }).join('') || (mapState.loading ? '' : '<div class="empty">此區域沒有符合條件的地點<br>試著移動地圖後按「搜尋此區域」，或調整篩選條件</div>');
+  if (mapState.em) {
+    cnt.innerHTML = '';
+    list.innerHTML = emergencyHtml();
+    const em = mapState.em;
+    const marks = em.all ? (em.list24.length ? [...em.list24, ...em.others.slice(0, 10)] : em.others.slice(0, 15)) : [];
+    if (MP) MP.setMarkers(marks, mapState.selected?.id, (id) => selectPlace(id, false));
+    renderMapChrome(); return;
+  }
+  const idle = !mapState.cats.size && !mapState.showFav;
+  const arr = idle ? [] : filteredPlaces();
+  const noRatingHint = mapState.minRating && MP?.name === 'osm' ? `<div class="hint-warn">${ic('info', 14)}OpenStreetMap 沒有評價資料，評價篩選需設定 Google Maps API 金鑰。</div>` : '';
+  const reset = filtersActive() ? `<button class="btn sm ghost" data-act="map-reset">${ic('rotate', 14)}重設篩選</button>` : '';
+  cnt.innerHTML = idle ? '<span class="muted">尚未選擇服務分類</span>'
+    : mapState.loading && !mapState.places.length ? `<span class="muted">${ic('loader', 14, 'spin')} 查詢中…</span>`
+    : mapState.error ? `<span class="err">${ic('alert', 14)}${esc(mapState.error)}</span><button class="btn sm" data-act="map-search-area">${ic('refresh', 14)}重試</button>`
+    : `<span>符合條件 <b class="n">${arr.length}</b> 個地點<span class="muted small">・距離以${mapState.userLoc ? '你的位置' : '搜尋區域中心'}計算</span></span>${reset}${noRatingHint}`;
+  let html;
+  if (idle) {
+    html = `<div class="empty-state">${ic('map', 34)}<b>選擇想找的服務</b><p>點選分類後，會搜尋目前地圖範圍內的地點。也可以先移動地圖或按定位，再選擇分類。</p>
+      <div class="cat-grid">${Object.entries(CATS).map(([k, c]) => `<button style="${catVars(c)}" data-act="map-cat" data-id="${k}"><span class="chip-i">${ic(c.icon, 15)}</span>${c.label}</button>`).join('')}</div>
+      <button class="btn em-btn" data-act="map-em">${ic('heartPulse', 17)}寵物不舒服？使用緊急醫療</button></div>`;
+  } else if (mapState.loading && !arr.length) html = skeleton();
+  else if (arr.length) html = arr.map(placeRow).join('');
+  else if (mapState.showFav) html = `<div class="empty-state">${ic('heart', 34)}<b>還沒有收藏的地點</b><p>在地點資訊卡按「收藏」，常去的醫院和美容店就會出現在這裡，全家人都看得到。</p></div>`;
+  else if (mapState.error) html = '';
+  else html = `<div class="empty-state">${ic('searchX', 34)}<b>沒有符合條件的地點</b><p>可以放寬篩選條件、移動地圖到其他區域，或選擇其他分類。</p>
+    <div class="row" style="justify-content:center">${filtersActive() ? `<button class="btn sm" data-act="map-reset">${ic('rotate', 14)}重設篩選</button>` : ''}<button class="btn sm" data-act="map-search-area">${ic('refresh', 14)}搜尋此區域</button></div></div>`;
+  list.innerHTML = html;
   if (MP) MP.setMarkers(arr, mapState.selected?.id, (id) => selectPlace(id, false));
+  renderMapChrome();
 }
 function selectPlace(id, fly) {
-  const p = mapState.places.find((x) => x.id === id) || db.favorites.find((x) => x.id === id);
+  const p = findPlace(id);
   if (!p) return;
   if (mapState.selected?.id !== p.id) clearRoute();
-  mapState.selected = p;
-  if (fly && MP) MP.setView([p.lat, p.lng], Math.max(MP.zoom(), 16));
+  mapState.selected = p; mapState.legend = false;
+  if (isMobile() && fly) mapState.view = 'map';
+  if (fly && MP) {
+    MP.setView([p.lat, p.lng], Math.max(MP.zoom(), 16));
+    if (isMobile()) MP.panBy(0, Math.round(($('#map')?.clientHeight || 600) * 0.22)); // 手機版資訊卡在下方，讓標記顯示在上半部
+  }
   renderPlaceCard(); renderMapList();
-  document.querySelector('.place.sel')?.scrollIntoView({ block: 'nearest' });
+  document.querySelector('.place.sel, .em-item.sel')?.scrollIntoView({ block: 'nearest' });
   if (!p.addr && !p._rev && MP?.reverse) { p._rev = true; MP.reverse(p).then((a) => { p.addr = a; p.addrApprox = true; if (mapState.selected?.id === p.id) renderPlaceCard(); }).catch(() => {}); }
+  if (['restaurant', 'park'].includes(p.cat) && !p.pf && !p._pfLoading && p.src === 'google' && MP?.petInfo) {
+    p._pfLoading = true;
+    MP.petInfo(p).then((pf) => { p.pf = pf; }).catch(() => { p.pf = {}; }).finally(() => { p._pfLoading = false; if (mapState.selected?.id === p.id) renderPlaceCard(); });
+  }
+}
+const PF_ROWS = [
+  ['enter', '允許寵物入內', 'door', ['是', '否']],
+  ['floor', '允許寵物落地', 'paw', ['是', '否']],
+  ['leash', '需要牽繩', 'link', ['需要', '不需要']],
+  ['food', '提供寵物餐點', 'bone', ['有', '無']],
+  ['outdoor', '戶外座位', 'sun', ['有', '無']],
+  ['water', '飲水設施', 'droplet', ['有', '無']],
+  ['size', '寵物體型限制', 'ruler', ['有限制', '無限制']],
+];
+function petFriendlyHtml(p) {
+  const pf = p.pf || {};
+  return `<div class="pf">
+    <div class="pf-h">${ic('paw', 16)}寵物友善資訊</div>
+    ${p._pfLoading ? `<div class="small muted">${ic('loader', 14, 'spin')} 讀取中…</div>` : `<div class="pf-grid">${PF_ROWS.map(([k, label, icon, [yes, no]]) => {
+      const v = pf[k]; const txt = v === true ? yes : v === false ? (k === 'enter' && pf.outsideOnly ? '僅限戶外區' : no) : '尚無資料';
+      return `<div class="pf-item ${v === true ? 'yes' : v === false ? 'no' : 'na'}">${ic(icon, 15)}<span>${label}</span><b>${txt}</b></div>`;
+    }).join('')}</div>`}
+    <div class="pf-note">「尚無資料」表示目前資料來源未提供此資訊，建議出發前先向店家確認。</div>
+  </div>`;
+}
+function hoursHtml(p) {
+  if (p.src === 'google' && p.hoursText) {
+    const lines = p.hoursText.split('\n');
+    return `<details class="hours"><summary>${esc(p.today || lines[0])}</summary>${lines.map((l) => `<div>${esc(l)}</div>`).join('')}</details>`;
+  }
+  if (p.hoursText) return osmHoursZh(p.hoursText).map((l) => `<div>${esc(l)}</div>`).join('');
+  return '';
 }
 function renderPlaceCard() {
   const el = $('#place-card'); if (!el) return;
   const p = mapState.selected; if (!p) { el.innerHTML = ''; return; }
-  const c = CATS[p.cat] || CATS.park;
+  const c = catOf(p.cat);
   const fav = db.favorites.some((f) => f.id === p.id);
   const r = mapState.route?.to === p.id ? mapState.route : null;
   const dist = haversine(refPoint(), [p.lat, p.lng]);
-  const tags = [p.is24 && '<span class="tag red">24 小時</span>', p.openNow === true && '<span class="tag green">營業中</span>', p.openNow === false && '<span class="tag">休息中</span>', ['vet', 'er'].includes(p.cat) && '<span class="tag green">犬貓看診</span>', ['vet', 'er', 'grooming', 'care'].includes(p.cat) && '<span class="tag blue">可線上預約</span>'].filter(Boolean).join('');
-  el.innerHTML = `<div class="place-card">
-    <div class="row" style="align-items:flex-start;flex-wrap:nowrap">
-      <div style="flex:1;min-width:0"><span class="tag" style="background:${c.color}1f;color:${c.color};border-color:transparent">${c.icon} ${c.label}</span>
-        <h3 style="margin-top:6px"><a href="${esc(gPlaceUrl(p))}" target="_blank" rel="noopener" title="在 Google 地圖查看店家資訊" style="color:inherit">${esc(p.name)} <span class="small muted">↗</span></a></h3></div>
-      ${p.rating != null ? `<span class="tag star" style="font-size:14px">★ ${p.rating.toFixed(1)} <span class="muted small">(${p.ratingCount})</span></span>` : ''}
-      <button class="icon-btn" data-act="map-close" title="關閉">✕</button></div>
-    <div class="small muted">📍 ${p.addr ? esc(p.addr) + (p.addrApprox ? '（約略）' : '') : '查詢地址中…'} ｜ 距離 ${fmtKm(dist)}</div>
-    ${tags ? `<div class="row" style="gap:6px">${tags}</div>` : ''}
-    <div class="kv">
-      ${p.today || p.hoursText ? `<span>🕒</span><span>${esc(p.today || p.hoursText)}</span>` : ''}
-      ${p.phone ? `<span>📞</span><span><a href="tel:${esc(p.phone)}">${esc(p.phone)}</a></span>` : ''}
-      ${p.website ? `<span>🌐</span><span><a href="${esc(p.website)}" target="_blank" rel="noopener">${esc(p.website.replace(/^https?:\/\//, '').slice(0, 40))}</a></span>` : ''}
-      ${p.rating == null && p.src === 'osm' ? '<span>ℹ️</span><span class="muted">評價資料需 Google Maps API</span>' : ''}
+  const status = p.is24 ? '<span class="st open">24 小時營業</span>' : p.openNow === true ? '<span class="st open">營業中</span>' : p.openNow === false ? '<span class="st closed">休息中</span>' : '';
+  const hours = hoursHtml(p);
+  const bookable = BOOKABLE.includes(p.cat);
+  const src = p.src === 'google' ? 'Google Maps' : p.src === 'osm' ? 'OpenStreetMap 貢獻者' : '家庭收藏';
+  el.innerHTML = `<div class="place-card" style="${catVars(c)}" role="dialog" aria-label="${esc(p.name)}">
+    <div class="pc-grab" aria-hidden="true"></div>
+    <div class="pc-head">
+      <div class="pc-ico">${ic(c.icon, 22)}</div>
+      <div class="pc-title"><h3>${esc(p.name)}</h3>
+        <div class="pc-sub"><span class="pc-cat">${c.label}</span>${status}<span class="muted">${fmtKm(dist)}</span></div>
+        ${p.rating != null ? `<div class="pc-rating"><span class="stars">${ic('star', 14, 'fill')}${p.rating.toFixed(1)}</span><span class="muted">${p.ratingCount} 則 Google 評論</span></div>` : ''}
+      </div>
+      <button class="icon-btn" data-act="map-close" title="關閉" aria-label="關閉">${ic('x', 20)}</button>
     </div>
-    <div class="grid g2" style="gap:8px">
-      <button class="btn outline" data-act="map-route" data-mode="car">🧭 開始導航</button>
-      ${['vet', 'er', 'grooming', 'care'].includes(p.cat) ? '<button class="btn primary" data-act="map-book">📅 立即預約</button>' : `<a class="btn primary" target="_blank" rel="noopener" href="${esc(gPlaceUrl(p))}">🗺️ Google 店家資訊</a>`}
+    <div class="pc-actions">
+      <button class="pc-act primary" data-act="map-route" data-mode="car">${ic('navigation', 19)}<span>路線</span></button>
+      ${p.phone ? `<a class="pc-act" href="${telHref(p.phone)}" data-act="map-call">${ic('phone', 19)}<span>撥打</span></a>` : ''}
+      <button class="pc-act ${fav ? 'on' : ''}" data-act="map-fav">${ic('heart', 19, fav ? 'fill' : '')}<span>${fav ? '已收藏' : '收藏'}</span></button>
+      ${bookable ? `<button class="pc-act" data-act="map-book">${ic('calendarCheck', 19)}<span>預約</span></button>` : ''}
+      <a class="pc-act" target="_blank" rel="noopener" href="${esc(gPlaceUrl(p))}" data-act="map-call">${ic('external', 19)}<span>Google</span></a>
     </div>
-    <div class="row" style="gap:6px">
-      <button class="btn sm" data-act="map-fav">${fav ? '★ 已收藏' : '☆ 收藏'}</button>
-      ${['vet', 'er', 'grooming', 'care'].includes(p.cat) ? '<button class="btn sm" data-act="map-record">📝 建立照護紀錄</button>' : ''}
-      ${['vet', 'er', 'grooming', 'care'].includes(p.cat) ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(gPlaceUrl(p))}">🗺️ Google 店家資訊・評論</a>` : ''}
+    <div class="pc-info">
+      <div class="pc-row">${ic('pin', 17)}<div>${p.addr ? esc(p.addr) + (p.addrApprox ? '<span class="muted small">（約略位置）</span>' : '') : '<span class="muted">查詢地址中…</span>'}</div></div>
+      ${hours ? `<div class="pc-row">${ic('clock', 17)}<div>${hours}</div></div>` : ''}
+      ${p.phone ? `<div class="pc-row">${ic('phone', 17)}<div><a href="${telHref(p.phone)}" data-act="map-call">${esc(p.phone)}</a></div></div>` : ''}
+      ${p.website ? `<div class="pc-row">${ic('globe', 17)}<div><a href="${esc(p.website)}" target="_blank" rel="noopener" data-act="map-call">${esc(p.website.replace(/^https?:\/\//, '').slice(0, 40))}</a></div></div>` : ''}
     </div>
+    ${['restaurant', 'park'].includes(p.cat) ? petFriendlyHtml(p) : ''}
+    ${bookable ? `<button class="pc-link" data-act="map-record">${ic('note', 15)}到店後建立照護紀錄</button>` : ''}
     ${r ? `<div class="route-box">
       <div class="row" style="gap:6px"><b class="small">路線規劃</b><span class="spacer"></span>
-        ${[['car', '🚗'], ['foot', '🚶'], ['bike', '🚲']].map(([m, l]) => `<button class="btn sm ${r.mode === m ? 'primary' : ''}" data-act="map-route" data-mode="${m}">${l}</button>`).join('')}</div>
-      ${r.loading ? '<div class="small muted" style="margin-top:6px">規劃路線中…</div>' : ''}
-      ${r.error ? `<div class="small" style="color:var(--danger);margin-top:6px">${esc(r.error)}</div>` : ''}
+        ${[['car', 'car', '開車'], ['foot', 'walk', '步行'], ['bike', 'bike', '單車']].map(([m, i, l]) => `<button class="btn sm ${r.mode === m ? 'primary' : ''}" data-act="map-route" data-mode="${m}" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</div>
+      ${r.loading ? `<div class="small muted" style="margin-top:6px">${ic('loader', 14, 'spin')} 規劃路線中…</div>` : ''}
+      ${r.error ? `<div class="small err" style="margin-top:6px">${esc(r.error)}</div>` : ''}
       ${r.data ? `<div style="margin-top:6px"><b style="font-size:20px">${fmtMin(r.data.duration)}</b> <span class="muted">・${fmtKm(r.data.distance / 1000)}</span>
-        <div class="small muted">${!mapState.userLoc ? '※ 未取得定位，起點為地圖中心（按 🎯 定位）・' : ''}資料來源：${esc(r.data.provider)}</div>
-        <a class="btn sm primary" style="margin-top:6px" target="_blank" rel="noopener" href="${gmapsDir(p.lat, p.lng, { car: 'driving', foot: 'walking', bike: 'bicycling' }[r.mode])}">在 Google Maps 開始即時導航 →</a></div>
+        <div class="small muted">${!mapState.userLoc ? '尚未定位，起點為搜尋區域中心（可按定位按鈕）・' : ''}路線資料：${esc(r.data.provider)}</div>
+        <a class="btn sm primary" style="margin-top:6px" target="_blank" rel="noopener" data-act="map-call" href="${gmapsDir(p.lat, p.lng, { car: 'driving', foot: 'walking', bike: 'bicycling' }[r.mode])}">${ic('navigation', 15)}在 Google Maps 開始導航</a></div>
         <ol class="route-steps">${r.data.steps.map((s) => `<li>${esc(s.text)}${s.dist > 0 ? ` <span class="muted">${fmtKm(s.dist / 1000)}</span>` : ''}</li>`).join('')}</ol>` : ''}
     </div>` : ''}
+    <div class="pc-src">${ic('info', 13)}資料來源：${src}${p.rating == null && p.src === 'osm' ? '・OpenStreetMap 不提供評價資料' : ''}</div>
   </div>`;
 }
 async function routeTo(mode) {
@@ -1695,6 +1967,117 @@ async function routeTo(mode) {
   renderPlaceCard();
 }
 function clearRoute() { MP?.clearRoute(); mapState.route = null; }
+
+/* ---------- 緊急醫療模式 ---------- */
+async function startEmergency() {
+  if (!MP) return;
+  mapState.showFav = false; mapState.selected = null; clearRoute(); mapState.legend = false;
+  mapState.em = { loading: true, step: '取得你的目前位置…' };
+  if (isMobile()) mapState.view = 'list';
+  renderMapAll();
+  const located = await locateUser(false);
+  if (!mapState.em) return;
+  const ref = mapState.userLoc && located ? mapState.userLoc : MP.center();
+  mapState.em.step = '搜尋附近的動物醫院…'; renderMapList();
+  const b = { s: ref[0] - 0.06, n: ref[0] + 0.06, w: ref[1] - 0.07, e: ref[1] + 0.07 }; // 約 6～7 公里
+  MP.setView(ref, 13);
+  const which = MP.name;
+  try {
+    const res = await MP.search(which === 'google' ? ['er', 'vet'] : null, b);
+    if (!mapState.em || !MP || MP.name !== which) return;
+    const vets = res.filter((p) => p.cat === 'vet' || p.cat === 'er').map((p) => ({ ...p, dist: haversine(ref, [p.lat, p.lng]) })).sort((a, c) => a.dist - c.dist);
+    const list24 = vets.filter((p) => p.is24);
+    mapState.em = { located, ref, src: which, list24, others: vets.filter((p) => !p.is24), all: vets };
+  } catch (e) {
+    if (!mapState.em) return;
+    mapState.em = { located, ref, error: e.message };
+  }
+  renderMapAll();
+}
+function emStatus(p, src) {
+  const s = src === 'google' ? 'Google' : 'OpenStreetMap';
+  if (p.is24) return `<span class="st open">24 小時營業</span><span class="muted small">依 ${s} 營業時間資料</span>`;
+  if (p.openNow === true) return '<span class="st open">目前營業中</span><span class="muted small">是否可看急診請先致電</span>';
+  if (p.openNow === false) return '<span class="st closed">目前非營業時間</span>';
+  return '<span class="st na">營業狀態未知</span><span class="muted small">請先致電確認</span>';
+}
+function emItem(p, src) {
+  return `<div class="em-item ${mapState.selected?.id === p.id ? 'sel' : ''}" data-act="map-select" data-id="${esc(p.id)}">
+    <div class="em-top"><b>${esc(p.name)}</b><span class="pd">${fmtKm(p.dist)}</span></div>
+    ${p.addr ? `<div class="small muted">${esc(p.addr)}</div>` : ''}
+    <div class="em-st">${emStatus(p, src)}</div>
+    <div class="em-btns">
+      ${p.phone ? `<a class="btn sm call" href="${telHref(p.phone)}" data-act="map-call">${ic('phone', 15)}撥打 ${esc(p.phone)}</a>` : `<a class="btn sm" target="_blank" rel="noopener" href="${esc(gPlaceUrl(p))}" data-act="map-call">${ic('search', 15)}查詢電話</a>`}
+      <a class="btn sm" target="_blank" rel="noopener" href="${gmapsDir(p.lat, p.lng, 'driving')}" data-act="map-call">${ic('navigation', 15)}導航</a>
+    </div></div>`;
+}
+function emergencyHtml() {
+  const em = mapState.em;
+  const head = `<div class="em-head">${ic('heartPulse', 22)}<div style="flex:1"><b>緊急醫療模式</b><div class="small">優先列出附近營業時間確認為 24 小時的動物醫院</div></div><button class="btn sm" data-act="map-em-exit">結束</button></div>`;
+  const notice = '<div class="em-notice">24 小時標示依地圖資料的營業時間判斷，不代表醫院目前有值班獸醫或急診床位。出發前請務必先致電確認，並記下寵物的症狀與發生時間。</div>';
+  if (em.loading) return head + `<div class="em-loading">${ic('loader', 20, 'spin')}<span>${esc(em.step)}</span></div>` + emMedicalHtml();
+  if (em.error) return head + `<div class="empty-state">${ic('alert', 30)}<b>查詢失敗</b><p>${esc(em.error)}</p><button class="btn sm" data-act="map-em">${ic('refresh', 14)}重試</button></div>` + emMedicalHtml();
+  let body = em.located ? '' : `<div class="hint-warn">${ic('info', 14)}無法取得定位，距離以地圖中心位置計算。請允許瀏覽器定位以取得較準確的結果。</div>`;
+  if (em.list24.length) {
+    body += `<div class="em-sec">24 小時動物醫院（${em.list24.length}）</div>${em.list24.map((p) => emItem(p, em.src)).join('')}`;
+    if (em.others.length) body += `<div class="em-sec">其他動物醫院<span class="muted small">・非 24 小時，請先致電</span></div>${em.others.slice(0, 10).map((p) => emItem(p, em.src)).join('')}`;
+  } else if (em.others.length) {
+    body += `<div class="em-warn">${ic('alert', 16)}<div>附近約 6 公里內找不到營業時間確認為 24 小時的動物醫院。以下為一般動物醫院（依距離排序），<b>請先致電確認是否能看急診</b>。</div></div>${em.others.slice(0, 15).map((p) => emItem(p, em.src)).join('')}`;
+  } else {
+    body += `<div class="empty-state">${ic('searchX', 30)}<b>附近找不到動物醫院資料</b><p>請移動地圖到其他區域後重試，或直接使用 Google 地圖搜尋。</p>
+      <div class="row" style="justify-content:center"><button class="btn sm" data-act="map-em">${ic('refresh', 14)}重新搜尋</button><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/24%E5%B0%8F%E6%99%82+%E5%8B%95%E7%89%A9%E9%86%AB%E9%99%A2">${ic('external', 14)}Google 地圖搜尋</a></div></div>`;
+  }
+  return head + notice + body + emMedicalHtml();
+}
+function emMedicalHtml() {
+  if (!db.pets.length) return '';
+  const pid = db.pets.some((p) => p.id === mapState.emPet) ? mapState.emPet : db.pets[0].id;
+  const p = pet(pid);
+  const meds = db.medical.filter((r) => r.petId === pid).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+  return `<div class="em-med">
+    <div class="em-med-h">${ic('clipboard', 17)}<b>毛孩醫療摘要</b><span class="small muted">就醫時可提供給醫師參考</span></div>
+    ${db.pets.length > 1 ? `<div class="tabs" style="margin:8px 0">${db.pets.map((x) => `<button class="${x.id === pid ? 'on' : ''}" data-act="map-em-pet" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+    <div class="em-pet">${avatarHtml(p, 'md')}<div><b>${esc(p.name)}</b><div class="small muted">${esc(p.species)}${p.breed ? '・' + esc(p.breed) : ''}・${age(p.birthday) || '年齡未填'}・${p.weight || '—'} kg${p.neutered === '是' ? '・已結紮' : ''}</div></div></div>
+    ${p.notes ? `<div class="em-note">${ic('alert', 15)}<span>${esc(p.notes)}</span></div>` : ''}
+    <div class="small muted" style="margin-top:8px">最近醫療紀錄</div>
+    ${meds.map((r) => `<div class="em-rec"><span class="muted">${fmtDate(r.date)}</span><b>${esc(r.type)}・${esc(r.title)}</b>${r.clinic ? `<span class="muted">${esc(r.clinic)}</span>` : ''}${r.medication ? `<span>用藥：${esc(r.medication)}</span>` : ''}</div>`).join('') || '<div class="small muted">尚無醫療紀錄</div>'}
+    <div class="row" style="margin-top:8px"><button class="btn sm" data-act="print-pet" data-id="${p.id}">${ic('printer', 15)}列印病史摘要</button><a class="btn sm ghost" href="#/pet/${p.id}">完整寵物檔案</a></div>
+  </div>`;
+}
+
+/* ---------- 地圖操作 ---------- */
+Object.assign(actions, {
+  'map-cat': (el) => toggleCat(el.dataset.id),
+  'map-locate': () => locateUser(true),
+  'map-search-area': () => searchArea(),
+  'map-select': (el) => selectPlace(el.dataset.id, true),
+  'map-close': () => { mapState.selected = null; clearRoute(); renderMapAll(); },
+  'map-route': (el) => routeTo(el.dataset.mode),
+  'map-call': () => { /* 讓 tel: / 外部連結照常開啟，且不觸發外層的選取 */ },
+  'map-fav': () => {
+    const p = mapState.selected; const i = db.favorites.findIndex((f) => f.id === p.id);
+    const { dist, _rev, _pfLoading, ...clean } = p;
+    if (i >= 0) { db.favorites.splice(i, 1); save(`取消收藏「${p.name}」`, false); toast(`已取消收藏「${p.name}」`); }
+    else { db.favorites.push(clean); save(`收藏了地點「${p.name}」`, false); toast(`已加入家庭收藏「${p.name}」`); }
+    renderChrome(); renderMapAll();
+  },
+  'map-book': () => openBooking(mapState.selected),
+  'map-record': () => { const p = mapState.selected; ['grooming', 'care'].includes(p.cat) ? groomForm(null, { shop: p.name }) : medForm(null, { clinic: p.name }); },
+  'map-clear-q': () => { mapState.q = ''; const q = $('#map-q'); if (q) { q.value = ''; q.focus(); } $('#map-q-clear').hidden = true; renderMapList(); },
+  'map-reset': () => {
+    Object.assign(mapState, { q: '', radius: 'all', minRating: 0, openNow: false, sort: 'dist' });
+    if ($('#map-q')) { $('#map-q').value = ''; $('#map-q-clear').hidden = true; $('#map-radius').value = 'all'; $('#map-rating').value = '0'; $('#map-sort').value = 'dist'; $('#map-open').checked = false; }
+    renderMapAll();
+  },
+  'map-view': (el) => { mapState.view = el.dataset.id; renderMapChrome(); },
+  'map-legend': () => { mapState.legend = !mapState.legend; renderMapChrome(); },
+  'map-em': () => startEmergency(),
+  'map-em-exit': () => { mapState.em = null; mapState.selected = null; clearRoute(); renderMapAll(); },
+  'map-em-pet': (el) => { mapState.emPet = el.dataset.id; renderMapList(); },
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && currentRoute() === 'map' && mapState.selected && !$('#dlg').open) { mapState.selected = null; clearRoute(); renderMapAll(); }
+});
 
 /* =====================================================================
  * 啟動
