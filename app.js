@@ -1162,7 +1162,9 @@ const mapState = {
 };
 const fmtKm = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`);
 const fmtMin = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} 小時 ${m % 60} 分` : `${m} 分鐘`; };
-const gmapsDir = (lat, lng, mode) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=${mode}`;
+// Google 店家資訊頁：Google 模式用 Places 回傳的 googleMapsURI；OSM 模式改用「店名＋地址」搜尋
+const gPlaceUrl = (p) => p.gmapsUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.addr || ''}`.trim())}`;
+const gmapsDir = (lat, lng, mode) =>`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=${mode}`;
 function haversine(a, b) {
   const R = 6371, rad = Math.PI / 180;
   const dLat = (b[0] - a[0]) * rad, dLng = (b[1] - a[1]) * rad;
@@ -1649,7 +1651,7 @@ function renderPlaceCard() {
   el.innerHTML = `<div class="place-card">
     <div class="row" style="align-items:flex-start;flex-wrap:nowrap">
       <div style="flex:1;min-width:0"><span class="tag" style="background:${c.color}1f;color:${c.color};border-color:transparent">${c.icon} ${c.label}</span>
-        <h3 style="margin-top:6px">${esc(p.name)}</h3></div>
+        <h3 style="margin-top:6px"><a href="${esc(gPlaceUrl(p))}" target="_blank" rel="noopener" title="在 Google 地圖查看店家資訊" style="color:inherit">${esc(p.name)} <span class="small muted">↗</span></a></h3></div>
       ${p.rating != null ? `<span class="tag star" style="font-size:14px">★ ${p.rating.toFixed(1)} <span class="muted small">(${p.ratingCount})</span></span>` : ''}
       <button class="icon-btn" data-act="map-close" title="關閉">✕</button></div>
     <div class="small muted">📍 ${p.addr ? esc(p.addr) + (p.addrApprox ? '（約略）' : '') : '查詢地址中…'} ｜ 距離 ${fmtKm(dist)}</div>
@@ -1662,12 +1664,12 @@ function renderPlaceCard() {
     </div>
     <div class="grid g2" style="gap:8px">
       <button class="btn outline" data-act="map-route" data-mode="car">🧭 開始導航</button>
-      ${['vet', 'er', 'grooming', 'care'].includes(p.cat) ? '<button class="btn primary" data-act="map-book">📅 立即預約</button>' : `<a class="btn primary" target="_blank" rel="noopener" href="${p.gmapsUrl || gmapsDir(p.lat, p.lng, 'driving')}">🗺️ Google 地圖</a>`}
+      ${['vet', 'er', 'grooming', 'care'].includes(p.cat) ? '<button class="btn primary" data-act="map-book">📅 立即預約</button>' : `<a class="btn primary" target="_blank" rel="noopener" href="${esc(gPlaceUrl(p))}">🗺️ Google 店家資訊</a>`}
     </div>
     <div class="row" style="gap:6px">
       <button class="btn sm" data-act="map-fav">${fav ? '★ 已收藏' : '☆ 收藏'}</button>
       ${['vet', 'er', 'grooming', 'care'].includes(p.cat) ? '<button class="btn sm" data-act="map-record">📝 建立照護紀錄</button>' : ''}
-      ${p.gmapsUrl ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(p.gmapsUrl)}">查看評論</a>` : ''}
+      ${['vet', 'er', 'grooming', 'care'].includes(p.cat) ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(gPlaceUrl(p))}">🗺️ Google 店家資訊・評論</a>` : ''}
     </div>
     ${r ? `<div class="route-box">
       <div class="row" style="gap:6px"><b class="small">路線規劃</b><span class="spacer"></span>
