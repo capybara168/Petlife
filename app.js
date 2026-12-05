@@ -6,13 +6,16 @@
  *         ・Google Maps JavaScript API + Places API (New) + Directions
  *         ・未設定金鑰時自動改用 OpenStreetMap / Overpass / OSRM
  * 模組三：家庭共同管理（家庭群組綁定、資訊即時同步）
- * 資料層：localStorage（對應 Firebase Database 結構），跨分頁即時同步
+ * 模組四：用藥管理（用藥計畫 + 實際用藥歷史紀錄）
+ * 資料層：
+ *   ・雲端模式：Firebase Authentication + Cloud Firestore（cloud.js），家人跨裝置即時同步
+ *   ・本機示範模式：localStorage（未設定 firebase-config.js 或使用者選擇時），跨分頁同步
  * 通知：瀏覽器 Notification API（模擬 Firebase Cloud Messaging）
  * ===================================================================== */
 
 const CFG = window.PETLIFE_CONFIG || {};
 const $ = (s, el = document) => el.querySelector(s);
-const uid = () => Math.random().toString(36).slice(2, 10);
+const uid = () => { const a = new Uint32Array(3); crypto.getRandomValues(a); return Array.from(a, (x) => x.toString(36).padStart(7, '0')).join('').slice(0, 18); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = (n) => String(n).padStart(2, '0');
 const store = {
@@ -164,6 +167,7 @@ const NAV = [
   ['照護管理'],
   ['pets', 'paw', '寵物檔案'],
   ['medical', 'stethoscope', '醫療紀錄'],
+  ['meds', 'pill', '用藥管理'],
   ['grooming', 'scissors', '美容照護'],
   ['appointments', 'calendar', '診所預約'],
   ['家庭與帳號'],
@@ -172,7 +176,7 @@ const NAV = [
   ['settings', 'settings', '設定'],
 ];
 const TAB_NAV = [['home', 'home', '首頁'], ['map', 'map', '地圖'], ['notifications', 'bell', '通知'], ['me', 'user', '我的']];
-const TITLES = { home: 'PetLife+', map: '智慧地圖', notifications: '通知提醒', pets: '寵物檔案', pet: '寵物檔案', medical: '醫療紀錄', grooming: '美容照護', appointments: '診所預約', family: '家庭共同管理', me: '我的', settings: '設定' };
+const TITLES = { home: 'PetLife+', map: '智慧地圖', notifications: '通知提醒', pets: '寵物檔案', pet: '寵物檔案', medical: '醫療紀錄', meds: '用藥管理', grooming: '美容照護', appointments: '診所預約', family: '家庭共同管理', me: '我的', settings: '設定' };
 
 /* =====================================================================
  * 資料層（對應 ER Model：User / Pet / Family_Member / Medical_Record /
@@ -180,6 +184,17 @@ const TITLES = { home: 'PetLife+', map: '智慧地圖', notifications: '通知�
  * ===================================================================== */
 const KEY = 'petlife.v2';
 const SESSION = 'petlife.session';
+
+/* 執行模式：firebase-config.js 已填入設定 → 雲端模式；否則（或使用者選擇）→ 本機示範模式 */
+const FB_CFG = window.PETLIFE_FIREBASE_CONFIG || {};
+const FB_CONFIGURED = !!(FB_CFG.apiKey && FB_CFG.appId && FB_CFG.projectId);
+const MODE = FB_CONFIGURED && store.get('petlife.mode') !== 'local' ? 'cloud' : 'local';
+const isCloud = () => MODE === 'cloud';
+let Cloud = null;          // cloud.js 建立的雲端服務
+let cloudBootError = '';   // Firebase SDK 載入失敗時的訊息
+function emptyDb() {
+  return { version: 2, family: { id: '', name: '', code: '', members: [] }, pets: [], medical: [], grooming: [], appointments: [], reminders: [], medications: [], medLogs: [], notifications: [], favorites: [], activity: [], updatedAt: Date.now(), updatedBy: null };
+}
 
 function seed() {
   const members = [
@@ -222,6 +237,11 @@ function seed() {
       { id: uid(), petId: 'p2', title: '清貓砂', kind: 'rem', due: dOff(0, '21:00'), repeat: 'daily', done: false, notified: false, note: '' },
       { id: uid(), petId: 'p1', title: '飯後餵益生菌', kind: 'med', due: localISO(new Date(now - 36e5)), repeat: 'none', done: false, notified: true, note: '' },
     ],
+    medications: [
+      { id: 'mp1', petId: 'p1', name: '口服抗生素', reason: '皮膚炎', dose: '1 顆', frequency: 'daily2', times: ['08:00', '20:00'], startDate: dOff(-2).slice(0, 10), endDate: dOff(4).slice(0, 10), notes: '飯後給藥', by: 'm1' },
+      { id: 'mp2', petId: 'p2', name: '化毛膏', reason: '預防毛球', dose: '2 公分', frequency: 'prn', times: [], startDate: dOff(-30).slice(0, 10), endDate: '', notes: '', by: 'm3' },
+    ],
+    medLogs: [],
     notifications: [
       { id: uid(), ts: now - 36e5, title: '豆豆：飯後餵益生菌', body: '提醒時間已到', read: false },
       { id: uid(), ts: now - 36e5 * 20, title: '預約成功', body: '汪星人美容沙龍已確認豆豆的洗澡與修毛預約', read: true },
@@ -237,12 +257,20 @@ function seed() {
 }
 function genCode() { return Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join(''); }
 function load() {
-  try { const d = JSON.parse(store.get(KEY)); if (d && d.version === 2) return d; } catch (e) { /* ignore */ }
+  try {
+    const d = JSON.parse(store.get(KEY));
+    // 舊版資料沒有用藥欄位：只在記憶體補上空陣列，不改動既有資料
+    if (d && d.version === 2) { d.medications = d.medications || []; d.medLogs = d.medLogs || []; return d; }
+  } catch (e) { /* ignore */ }
   const s = seed(); store.set(KEY, JSON.stringify(s)); return s;
 }
-let db = load();
+// 雲端模式不讀寫 petlife.v2，原本的本機資料完整保留（可在「設定」中移轉到雲端）
+let db = isCloud() ? emptyDb() : load();
+const notifKey = () => `petlife.notifs.${Cloud?.uid || 'none'}`;
+function loadLocalNotifs() { try { return JSON.parse(store.get(notifKey())) || []; } catch (e) { return []; } }
 
 function meId() {
+  if (isCloud()) return Cloud && Cloud.state === 'ready' ? Cloud.uid : null;
   const id = store.get(SESSION, sessionStorage) || store.get(SESSION);
   return db.family.members.some((m) => m.id === id) ? id : null;
 }
@@ -252,18 +280,28 @@ const pet = (id) => db.pets.find((p) => p.id === id) || { name: '（已刪除）
 const petIcon = (p, size = 16) => ic(SPECIES[p.species] || 'paw', size);
 const isAdmin = () => me().role === '管理員';
 
+/* 儲存：回傳 Promise<boolean>，true 代表資料確實已寫入（雲端模式為伺服器確認後）
+ * 呼叫端若要顯示「成功」訊息，請用 save(...).then((ok) => ok && toast(...)) */
 function save(activityText, rerender = true) {
+  db.notifications = (db.notifications || []).slice(0, 100);
+  if (isCloud()) {
+    if (Cloud?.uid) store.set(notifKey(), JSON.stringify(db.notifications)); // 站內通知紀錄只存在本機
+    const p = Cloud ? Cloud.sync(activityText) : Promise.resolve(false);
+    if (rerender) render();
+    return p;
+  }
   if (activityText) db.activity.unshift({ id: uid(), ts: Date.now(), userId: meId(), text: activityText });
   db.activity = db.activity.slice(0, 300);
-  db.notifications = (db.notifications || []).slice(0, 100);
   db.updatedAt = Date.now(); db.updatedBy = meId();
-  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('儲存失敗：' + e.message); }
+  let ok = true;
+  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { ok = false; toast('儲存失敗：' + e.message); }
   if (rerender) render();
+  return Promise.resolve(ok);
 }
 
-/* 跨分頁即時同步（模擬 Firebase Realtime Database：家人在其他裝置更新資料） */
+/* 跨分頁即時同步（本機示範模式；雲端模式由 Firestore onSnapshot 即時同步） */
 window.addEventListener('storage', (e) => {
-  if (e.key !== KEY || !e.newValue) return;
+  if (isCloud() || e.key !== KEY || !e.newValue) return;
   try {
     db = JSON.parse(e.newValue);
     const latest = db.activity[0];
@@ -330,8 +368,10 @@ document.addEventListener('submit', (e) => {
     });
     if (formHandlers.onSubmit(out) !== false) $('#dlg').close();
   }
-  if (e.target.id === 'login-form') { e.preventDefault(); doLogin(new FormData(e.target)); }
-  if (e.target.id === 'register-form') { e.preventDefault(); doRegister(new FormData(e.target)); }
+  if (e.target.id === 'login-form') { e.preventDefault(); isCloud() ? cloudLogin(e.target) : doLogin(new FormData(e.target)); }
+  if (e.target.id === 'register-form') { e.preventDefault(); isCloud() ? cloudRegister(e.target) : doRegister(new FormData(e.target)); }
+  if (e.target.id === 'create-family-form') { e.preventDefault(); cloudCreateFamily(e.target); }
+  if (e.target.id === 'join-family-form') { e.preventDefault(); cloudJoinFamily(e.target); }
 });
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-close]')) $('#dlg').close();
@@ -344,7 +384,21 @@ document.addEventListener('click', (e) => {
  * 登入 / 註冊
  * ===================================================================== */
 const authUi = { mode: 'login' };
+const authShell = (inner) => `<div class="auth-wrap">
+    <div class="auth-hero">
+      <div class="row" style="gap:12px"><span class="logo" style="background:rgba(255,255,255,.2);width:52px;height:52px">${ic('paw', 28)}</span><h1>PetLife+</h1></div>
+      <p>智慧寵物生活管理系統 —— 以「智慧地圖整合服務」為核心，一個 APP 完成醫療管理、美容照護與生活資訊查詢。</p>
+      <div class="feat"><span>${ic('stethoscope', 20)}</span>寵物健康與美容照護管理</div>
+      <div class="feat"><span>${ic('map', 20)}</span>智慧地圖：動物醫院、24 小時醫院、美容、友善場所</div>
+      <div class="feat"><span>${ic('users', 20)}</span>家庭共同管理，資訊即時同步</div>
+    </div>
+    <div class="auth-form"><div class="card">${inner}</div></div>
+  </div>`;
+const modeNote = () => (FB_CONFIGURED
+  ? `<div class="mode-note">${ic('database', 15)}<span>目前為<b>本機示範模式</b>：資料只存在此瀏覽器。</span><button class="btn sm" data-act="use-cloud">改用雲端帳號</button></div>`
+  : `<div class="mode-note">${ic('database', 15)}<span>尚未設定 Firebase（firebase-config.js），目前為<b>本機示範模式</b>，資料只存在此瀏覽器。</span></div>`);
 function viewAuth() {
+  if (isCloud()) return viewCloudAuth();
   const isLogin = authUi.mode === 'login';
   return `<div class="auth-wrap">
     <div class="auth-hero">
@@ -356,6 +410,7 @@ function viewAuth() {
     </div>
     <div class="auth-form">
       <div class="card">
+        ${modeNote()}
         <div class="tabs" style="margin-bottom:10px"><button class="${isLogin ? 'on' : ''}" data-act="auth-mode" data-id="login">登入</button><button class="${!isLogin ? 'on' : ''}" data-act="auth-mode" data-id="register">註冊</button></div>
         ${isLogin ? `<form id="login-form">
           <label>電子郵件</label><input class="input" name="email" type="email" required value="mom@petlife.demo" autocomplete="username">
@@ -367,9 +422,8 @@ function viewAuth() {
         : `<form id="register-form">
           <label>你的稱呼</label><input class="input" name="name" required placeholder="例：奶奶">
           <label>電子郵件</label><input class="input" name="email" type="email" required>
-          <label>密碼</label><input class="input" name="password" type="password" required minlength="4">
           <label>家庭邀請碼（加入既有家庭）</label><input class="input" name="code" placeholder="示範：${db.family.code}" style="text-transform:uppercase">
-          <div class="small muted" style="margin-top:6px">留空則建立一個全新的家庭群組（會清除示範資料）。</div>
+          <div class="small muted" style="margin-top:6px">留空則建立一個全新的家庭群組（會清除示範資料）。本機示範模式不設定密碼，之後在登入頁點選成員即可進入；正式帳號請使用雲端模式。</div>
           <button class="btn primary lg block" style="margin-top:18px">註冊並進入</button>
         </form>`}
       </div>
@@ -378,31 +432,112 @@ function viewAuth() {
 }
 function setSession(id) { store.set(SESSION, id); store.set(SESSION, id, sessionStorage); }
 function doLogin(fd) {
-  const m = db.family.members.find((x) => x.email.toLowerCase() === String(fd.get('email')).toLowerCase() && x.password === fd.get('password'));
-  if (!m) return toast('帳號或密碼錯誤');
+  const m = db.family.members.find((x) => x.email.toLowerCase() === String(fd.get('email')).toLowerCase() && x.password && x.password === fd.get('password'));
+  if (!m) return toast('帳號或密碼錯誤（自行註冊的示範成員請直接點選下方名單）');
   setSession(m.id); toast(`歡迎回來，${m.name}！`); location.hash = '#/home'; render();
 }
 function doRegister(fd) {
-  const name = fd.get('name').trim(), email = fd.get('email').trim(), password = fd.get('password'), code = fd.get('code').trim().toUpperCase();
+  const name = fd.get('name').trim(), email = fd.get('email').trim(), code = fd.get('code').trim().toUpperCase();
   if (db.family.members.some((x) => x.email.toLowerCase() === email.toLowerCase()) && code) return toast('此電子郵件已註冊');
   if (code) {
     if (code !== db.family.code) return toast('邀請碼錯誤');
-    const m = { id: uid(), name, email, password, phone: '', role: '成員', color: MEMBER_COLORS[db.family.members.length % MEMBER_COLORS.length] };
+    const m = { id: uid(), name, email, phone: '', role: '成員', color: MEMBER_COLORS[db.family.members.length % MEMBER_COLORS.length] };
     db.family.members.push(m); setSession(m.id); save('透過邀請碼加入了家庭', false);
   } else {
     if (!confirm('建立新家庭會清除目前的示範資料，確定嗎？')) return;
-    const m = { id: uid(), name, email, password, phone: '', role: '管理員', color: MEMBER_COLORS[0] };
-    db = { version: 2, family: { id: uid(), name: `${name}的家`, code: genCode(), members: [m] }, pets: [], medical: [], grooming: [], appointments: [], reminders: [], notifications: [], favorites: [], activity: [], updatedAt: Date.now() };
+    const m = { id: uid(), name, email, phone: '', role: '管理員', color: MEMBER_COLORS[0] };
+    db = { ...emptyDb(), family: { id: uid(), name: `${name}的家`, code: genCode(), members: [m] } };
     setSession(m.id); save('建立了家庭群組', false);
   }
   location.hash = db.pets.length ? '#/home' : '#/pets'; render();
   if (!db.pets.length) setTimeout(() => { toast('第一步：建立你的寵物資料'); petForm(); }, 300);
 }
 
+/* ---------- 雲端模式：Firebase Authentication ---------- */
+const pendingJoinCode = () => store.get('petlife.joinCode', sessionStorage) || '';
+function viewCloudAuth() {
+  const isLogin = authUi.mode !== 'register';
+  const st = Cloud?.state || 'init';
+  const foot = `<div class="small muted" style="margin-top:16px">帳號由 <b>Firebase Authentication</b> 驗證，資料儲存在 <b>Cloud Firestore</b>；本系統不會自行保存你的密碼。</div>
+    <button class="btn ghost sm block" style="margin-top:8px" data-act="use-local">改用本機示範模式（不需帳號）</button>`;
+  if (cloudBootError) {
+    return authShell(`<h3 class="ih">${ic('alert', 18)}無法連線到 Firebase</h3><p class="small">${esc(cloudBootError)}</p>
+      <div class="row"><button class="btn primary" data-act="reload">重新整理</button><button class="btn" data-act="use-local">改用本機示範模式</button></div>`);
+  }
+  if (st === 'init') return authShell(`<div class="empty">${ic('loader', 20, 'spin')} 正在連線 Firebase…</div>`);
+  return authShell(`
+    <div class="tabs" style="margin-bottom:10px"><button class="${isLogin ? 'on' : ''}" data-act="auth-mode" data-id="login">登入</button><button class="${!isLogin ? 'on' : ''}" data-act="auth-mode" data-id="register">註冊</button></div>
+    ${pendingJoinCode() ? `<div class="mode-note">${ic('key', 15)}<span>你收到家庭邀請碼 <b>${esc(pendingJoinCode())}</b>，登入或註冊後即可加入。</span></div>` : ''}
+    ${isLogin ? `<form id="login-form">
+        <label>電子郵件</label><input class="input" name="email" type="email" required autocomplete="username">
+        <label>密碼</label><input class="input" name="password" type="password" required autocomplete="current-password">
+        <button class="btn primary lg block" style="margin-top:18px">登入</button>
+      </form>
+      <button class="btn ghost sm" style="margin-top:6px" data-act="forgot-pw">忘記密碼？</button>`
+    : `<form id="register-form">
+        <label>你的稱呼</label><input class="input" name="name" required maxlength="30" placeholder="例：媽媽" autocomplete="nickname">
+        <label>電子郵件</label><input class="input" name="email" type="email" required autocomplete="username">
+        <label>密碼（至少 6 個字元）</label><input class="input" name="password" type="password" required minlength="6" autocomplete="new-password">
+        <label>再次輸入密碼</label><input class="input" name="password2" type="password" required minlength="6" autocomplete="new-password">
+        <button class="btn primary lg block" style="margin-top:18px">註冊</button>
+      </form>`}
+    ${foot}`);
+}
+function viewOnboard() {
+  const name = Cloud?.profile?.displayName || Cloud?.user?.email || '';
+  return authShell(`<h3>歡迎，${esc(name)}</h3>
+    ${Cloud?.notice ? `<div class="mode-note warn">${ic('alert', 15)}<span>${esc(Cloud.notice)}</span></div>` : ''}
+    <div class="small muted">開始使用前，請建立自己的家庭群組，或輸入家人提供的邀請碼加入。</div>
+    <form id="create-family-form" style="margin-top:8px">
+      <label>建立新家庭（你會成為管理員）</label>
+      <input class="input" name="name" required maxlength="40" value="${esc(name.split('@')[0])}的家">
+      <button class="btn primary block" style="margin-top:10px">${ic('home', 16)}建立家庭</button>
+    </form>
+    <div class="or-line"><span>或</span></div>
+    <form id="join-family-form">
+      <label>以邀請碼加入家庭（8 碼）</label>
+      <input class="input" name="code" required maxlength="8" value="${esc(pendingJoinCode())}" placeholder="例：K7M2Q9XA" style="text-transform:uppercase;letter-spacing:3px">
+      <button class="btn block" style="margin-top:10px">${ic('key', 16)}加入家庭</button>
+    </form>
+    <div class="row" style="margin-top:16px"><span class="small muted">${esc(Cloud?.user?.email || '')}</span><span class="spacer"></span><button class="btn sm ghost" data-act="logout">${ic('logout', 15)}登出</button></div>`);
+}
+function busyForm(form, on) { form?.querySelectorAll('button, input').forEach((x) => { x.disabled = on; }); }
+async function cloudLogin(form) {
+  const fd = new FormData(form);
+  busyForm(form, true);
+  try { await Cloud.login(String(fd.get('email')).trim(), fd.get('password')); toast('登入成功'); if (!location.hash.startsWith('#/join')) location.hash = '#/home'; }
+  catch (e) { toast('登入失敗：' + Cloud.friendly(e)); busyForm(form, false); }
+}
+async function cloudRegister(form) {
+  const fd = new FormData(form);
+  const name = String(fd.get('name')).trim(); const email = String(fd.get('email')).trim(); const pw = fd.get('password');
+  if (pw !== fd.get('password2')) return toast('兩次輸入的密碼不一致');
+  if (!name) return toast('請輸入稱呼');
+  busyForm(form, true);
+  try { await Cloud.register(name, email, pw); toast('註冊成功！接著建立或加入家庭'); }
+  catch (e) { toast('註冊失敗：' + Cloud.friendly(e)); busyForm(form, false); }
+}
+async function cloudCreateFamily(form) {
+  const name = String(new FormData(form).get('name')).trim(); if (!name) return;
+  busyForm(form, true);
+  try { await Cloud.createFamily(name); toast(`已建立家庭「${name}」`); location.hash = '#/pets'; }
+  catch (e) { toast('建立家庭失敗：' + Cloud.friendly(e)); busyForm(form, false); }
+}
+async function cloudJoinFamily(form, code) {
+  code = code || String(new FormData(form).get('code'));
+  busyForm(form, true);
+  try {
+    const famName = await Cloud.joinFamily(code);
+    store.set('petlife.joinCode', null, sessionStorage);
+    toast(`已加入家庭${famName ? `「${famName}」` : ''}`); location.hash = '#/home';
+    return true;
+  } catch (e) { toast('加入失敗：' + (e.app ? e.message : Cloud.friendly(e))); busyForm(form, false); return false; }
+}
+
 /* =====================================================================
  * 路由 & 外框
  * ===================================================================== */
-const ui = { recPet: 'all', recQ: '', apptFilter: 'upcoming', calMonth: null, calDay: null, remFilter: 'active', actFilter: 'all' };
+const ui = { recPet: 'all', recQ: '', apptFilter: 'upcoming', calMonth: null, calDay: null, remFilter: 'active', actFilter: 'all', medDay: null, medPet: 'all' };
 const currentRoute = () => (location.hash.split('/')[1] || 'home');
 
 function renderChrome() {
@@ -412,16 +547,42 @@ function renderChrome() {
   $('#tabbar').innerHTML = TAB_NAV.map(([k, i, l]) => `<a href="#/${k}" class="${navKey === k || (k === 'me' && ['me', 'family', 'settings', 'pets', 'pet'].includes(navKey)) ? 'active' : ''}"><span class="ico">${ic(i, 22)}</span>${l}${k === 'notifications' && due ? `<span class="badge">${due}</span>` : ''}</a>`).join('');
   const m = me();
   $('#me-chip').innerHTML = `${memberAvatar(m)}<span>${esc(m.name)}</span>`;
-  $('#side-foot').innerHTML = `<div class="row" style="gap:6px">${ic('home', 14)}${esc(db.family.name)}・${db.family.members.length} 位成員</div><div>最後同步：${ago(db.updatedAt)}（${esc(member(db.updatedBy).name)}）</div>`;
+  const sync = isCloud() && Cloud ? Cloud.syncStatus() : null;
+  $('#side-foot').innerHTML = `<div class="row" style="gap:6px">${ic('home', 14)}${esc(db.family.name)}・${db.family.members.length} 位成員</div>`
+    + (sync ? `<div class="sync-line ${sync.cls}">${ic('database', 13)}雲端模式・${esc(sync.text)}</div>`
+      : `<div>本機示範模式・最後更新：${ago(db.updatedAt)}（${esc(member(db.updatedBy).name)}）</div>`);
+  const pill = $('#sync-pill');
+  if (pill) { pill.hidden = !sync || sync.cls === 'ok'; if (sync) { pill.className = `sync-pill ${sync.cls}`; pill.textContent = sync.text; } }
   const b = $('#bell-badge'); b.hidden = !due; b.textContent = due;
+}
+
+/* 尚未進入主畫面時要顯示的頁面（登入、建立/加入家庭、載入中、錯誤）；可進入主畫面時回傳 null */
+function gateView() {
+  if (!isCloud()) return meId() ? null : { key: 'local-' + authUi.mode, html: viewAuth() };
+  if (cloudBootError) return { key: 'boot-error', html: viewCloudAuth() };
+  const s = Cloud?.state || 'init';
+  if (s === 'ready') return null;
+  if (s === 'signedOut' || s === 'init') return { key: `${s}-${authUi.mode}`, html: viewCloudAuth() };
+  if (s === 'noFamily') return { key: 'noFamily-' + (Cloud.notice || ''), html: viewOnboard() };
+  if (s === 'error') {
+    return { key: 'error-' + Cloud.error, html: authShell(`<h3 class="ih">${ic('alert', 18)}雲端資料讀取失敗</h3><p class="small">${esc(Cloud.error)}</p>
+      <div class="small muted">本機資料不受影響。請確認網路連線、Firestore 安全規則是否已部署，再重新整理。</div>
+      <div class="row" style="margin-top:12px"><button class="btn primary" data-act="reload">重新整理</button><button class="btn" data-act="logout">登出</button></div>`) };
+  }
+  return { key: 'loading', html: authShell(`<div class="empty">${ic('loader', 20, 'spin')} 正在從雲端載入家庭資料…</div>`) };
 }
 
 function render() {
   const view = $('#view');
-  if (!meId()) {
+  const gate = gateView();
+  if (gate) {
     if (MP) { MP.destroy(); MP = null; }
-    document.body.classList.add('auth'); view.className = 'view full'; view.innerHTML = viewAuth(); return;
+    document.body.classList.add('auth'); view.className = 'view full';
+    // 同一個畫面不重繪，避免清掉使用者正在輸入的帳號密碼
+    if (view.dataset.gate !== gate.key) { view.innerHTML = gate.html; view.dataset.gate = gate.key; }
+    return;
   }
+  delete view.dataset.gate;
   document.body.classList.remove('auth');
   const r = currentRoute(); const id = location.hash.split('/')[2];
   $('#page-title').textContent = TITLES[r] || 'PetLife+';
@@ -448,6 +609,7 @@ function upcomingNotices(limit = 6) {
     out.push({ when: a.datetime, kind, title: a.service, sub: `${a.place}・${pet(a.petId).name}`, act: 'edit-appt', id: a.id });
   });
   db.reminders.filter((r) => !r.done).forEach((r) => out.push({ when: r.due, kind: r.kind || 'rem', title: r.title, sub: `${pet(r.petId).name}${r.repeat !== 'none' ? '・' + REPEAT[r.repeat] + '重複' : ''}`, act: 'edit-rem', id: r.id, overdue: toDate(r.due) <= now }));
+  medSlots(localDate(now)).filter((s) => !s.log).forEach((s) => out.push({ when: s.at, kind: 'med', title: `用藥：${s.plan.name}`, sub: `${pet(s.plan.petId).name}${s.plan.dose ? '・' + s.plan.dose : ''}・尚未完成`, act: 'go-meds', id: '', overdue: toDate(s.at) <= now }));
   return out.sort((a, b) => a.when.localeCompare(b.when)).slice(0, limit);
 }
 function noticeCard(n) {
@@ -580,8 +742,19 @@ VIEWS.pet = (id) => {
         <div class="list">${vaccines.map((v) => `<div class="li"><div class="main-txt"><div class="t">${esc(v.title)}</div><div class="s">${fmtDate(v.date)}・${esc(v.clinic)}</div></div>${v.nextDate ? `<span class="tag ${dayDiff(v.nextDate) <= 7 ? 'red' : ''}">下次 ${fmtDate(v.nextDate)}</span>` : ''}</div>`).join('') || '<div class="empty">尚無疫苗紀錄</div>'}</div>
         <div class="row" style="margin-top:10px">
           <button class="btn sm" data-act="add-med" data-pet="${p.id}">${ic('stethoscope', 15)}醫療</button><button class="btn sm" data-act="add-groom" data-pet="${p.id}">${ic('scissors', 15)}美容</button>
-          <button class="btn sm" data-act="add-appt" data-pet="${p.id}">${ic('calendar', 15)}預約</button><button class="btn sm" data-act="add-rem" data-pet="${p.id}">${ic('alarm', 15)}提醒</button></div>
+          <button class="btn sm" data-act="add-appt" data-pet="${p.id}">${ic('calendar', 15)}預約</button><button class="btn sm" data-act="add-rem" data-pet="${p.id}">${ic('alarm', 15)}提醒</button>
+          <button class="btn sm" data-act="add-medplan" data-pet="${p.id}">${ic('pill', 15)}用藥計畫</button></div>
       </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3 class="ih">${ic('pill', 18)}用藥計畫與最近紀錄</h3><span class="spacer"></span><a class="small" href="#/meds">用藥管理${ic('chevronRight', 14)}</a></div>
+      <div class="list">${db.medications.filter((pl) => pl.petId === id).map((pl) => {
+        const last = db.medLogs.filter((l) => l.planId === pl.id).sort((a, b) => b.givenAt.localeCompare(a.givenAt))[0];
+        return `<div class="li"><div class="main-txt"><div class="t">${esc(pl.name)} ${planTag(pl)}</div>
+          <div class="s">${esc([pl.dose, MED_FREQ[pl.frequency]?.[0], (pl.times || []).join('、'), pl.reason].filter(Boolean).join('・'))}</div>
+          <div class="s">${last ? `最近：${fmtDT(last.givenAt)} ${esc(last.byName)}${LOG_STATUS[last.status]?.[0] || ''}` : '尚無用藥紀錄'}</div></div>
+          <button class="btn sm ghost" data-act="edit-medplan" data-id="${pl.id}">編輯</button></div>`;
+      }).join('') || '<div class="empty">尚無用藥計畫</div>'}</div>
     </div>
     <div class="card">
       <div class="card-h"><h3 class="ih">${ic('history', 18)}照護時間軸</h3></div>
@@ -637,6 +810,172 @@ function recordsView(isMed) {
 }
 VIEWS.medical = () => recordsView(true);
 VIEWS.grooming = () => recordsView(false);
+
+/* =====================================================================
+ * 頁面：用藥管理（用藥計畫 + 實際用藥歷史紀錄）
+ * ---------------------------------------------------------------------
+ * ・用藥計畫（db.medications）：藥品、原因、劑量、頻率、時間、起訖日期
+ * ・用藥紀錄（db.medLogs）：每次實際餵藥都新增一筆獨立紀錄，不覆蓋計畫狀態
+ * ・預定時段的紀錄 ID 固定為「計畫ID_日期-時間」，雲端模式以 Firestore
+ *   Transaction 檢查，多位家人同時按下也只會留下第一筆
+ * ===================================================================== */
+const MED_FREQ = { daily1: ['每日 1 次', ['08:00']], daily2: ['每日 2 次', ['08:00', '20:00']], daily3: ['每日 3 次', ['08:00', '14:00', '20:00']], weekly: ['每週 1 次', ['09:00']], prn: ['需要時使用', []] };
+const LOG_STATUS = { done: ['已完成', 'green'], skipped: ['略過', 'orange'] };
+const planActiveOn = (pl, ds) => pl.startDate <= ds && (!pl.endDate || ds <= pl.endDate);
+function planTag(pl) {
+  const today = localDate(new Date());
+  if (pl.endDate && pl.endDate < today) return '<span class="tag">已結束</span>';
+  if (pl.startDate > today) return '<span class="tag blue">尚未開始</span>';
+  return '<span class="tag green">進行中</span>';
+}
+const slotKeyOf = (ds, t) => `${ds.replace(/-/g, '')}-${t.replace(':', '')}`;
+function medSlots(ds) {
+  const out = [];
+  (db.medications || []).forEach((pl) => {
+    if (pl.frequency === 'prn' || !planActiveOn(pl, ds)) return;
+    if (pl.frequency === 'weekly' && toDate(ds).getDay() !== toDate(pl.startDate).getDay()) return;
+    const times = pl.times?.length ? pl.times : (MED_FREQ[pl.frequency]?.[1] || []);
+    times.forEach((t) => {
+      const slotKey = slotKeyOf(ds, t);
+      out.push({ plan: pl, time: t, at: `${ds}T${t}`, slotKey, log: (db.medLogs || []).find((l) => l.planId === pl.id && l.slotKey === slotKey) });
+    });
+  });
+  return out.sort((a, b) => a.at.localeCompare(b.at));
+}
+function parseTimes(s, freq) {
+  if (freq === 'prn') return [];
+  const arr = String(s || '').split(/[,，、\s]+/).filter(Boolean);
+  if (!arr.length) return [...MED_FREQ[freq][1]];
+  const out = [];
+  for (const t of arr) {
+    const m = t.match(/^(\d{1,2}):(\d{2})$/);
+    if (!m || +m[1] > 23 || +m[2] > 59) return null;
+    out.push(`${pad(+m[1])}:${m[2]}`);
+  }
+  return [...new Set(out)].sort().slice(0, 6);
+}
+const canUndoLog = (l) => isAdmin() || l.byUid === meId();
+function slotRow(s) {
+  const p = pet(s.plan.petId); const l = s.log; const late = !l && toDate(s.at) <= new Date();
+  return `<div class="li">
+    <span class="med-time">${esc(s.time)}</span>
+    <div class="main-txt"><div class="t">${esc(s.plan.name)}・${esc(p.name)}</div>
+      <div class="s">${esc(s.plan.dose || '')}${l ? `${s.plan.dose ? '・' : ''}${esc(l.byName)} 於 ${fmtTime(l.givenAt)} ${LOG_STATUS[l.status]?.[0] || ''}${l.dose && l.dose !== s.plan.dose ? `（實際劑量 ${esc(l.dose)}）` : ''}` : ''}</div></div>
+    ${l ? `<span class="tag ${LOG_STATUS[l.status]?.[1] || ''}">${ic('check', 12)}${LOG_STATUS[l.status]?.[0] || ''}</span>`
+      : `${late ? '<span class="tag red">未完成</span>' : ''}<button class="btn sm primary" data-act="med-give" data-id="${s.plan.id}" data-slot="${s.slotKey}" data-at="${s.at}">完成餵藥</button>`}
+  </div>`;
+}
+VIEWS.meds = () => {
+  if (!ui.medDay) ui.medDay = localDate(new Date());
+  const ds = ui.medDay; const today = localDate(new Date());
+  const byPet = (x) => ui.medPet === 'all' || x.petId === ui.medPet;
+  const slots = medSlots(ds).filter((s) => byPet(s.plan));
+  const plans = (db.medications || []).filter(byPet).sort((a, b) => (b.endDate || '9999').localeCompare(a.endDate || '9999') || a.name.localeCompare(b.name));
+  const prn = plans.filter((pl) => pl.frequency === 'prn' && planActiveOn(pl, today));
+  const logs = (db.medLogs || []).filter(byPet).sort((a, b) => b.givenAt.localeCompare(a.givenAt));
+  const dayLabel = ds === today ? '今天' : `${fmtDate(ds)}（週${WEEK[toDate(ds).getDay()]}）`;
+  return `<div class="stack">
+    <div class="row">
+      <select class="select" id="med-pet" data-model="medPet"><option value="all">全部寵物</option>${petOptions().map(([v, l]) => `<option value="${v}" ${ui.medPet === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      <span class="muted small">${isCloud() ? '用藥計畫與紀錄儲存在雲端，家人即時同步' : '本機示範模式：資料只存在此瀏覽器'}</span>
+      <span class="spacer"></span>
+      <button class="btn primary" data-act="add-medplan">${ic('plus', 16)}新增用藥計畫</button>
+    </div>
+    <div class="grid g2" style="align-items:start">
+      <div class="card">
+        <div class="card-h"><h3 class="ih">${ic('alarm', 18)}用藥時段</h3><span class="spacer"></span>
+          <button class="icon-btn" data-act="med-day" data-id="-1" aria-label="前一天">${ic('chevronLeft', 18)}</button>
+          <button class="btn sm ghost" data-act="med-day" data-id="0">${esc(dayLabel)}</button>
+          <button class="icon-btn" data-act="med-day" data-id="1" aria-label="後一天">${ic('chevronRight', 18)}</button></div>
+        <div class="list">${slots.map(slotRow).join('') || '<div class="empty">這一天沒有排定的用藥</div>'}</div>
+        ${prn.length ? `<div class="small muted" style="margin-top:10px">需要時使用的藥品</div><div class="row" style="margin-top:4px">${prn.map((pl) => `<button class="btn sm" data-act="med-give" data-id="${pl.id}">${ic('plus', 14)}${esc(pl.name)}・${esc(pet(pl.petId).name)}</button>`).join('')}</div>` : ''}
+        <div class="muted small inl" style="margin-top:10px;align-items:flex-start">${ic('lightbulb', 15)}<span>每次餵藥都會新增一筆歷史紀錄並記下執行的家人。同一時段只能完成一次，多位家人同時按下也只會留下第一筆，避免重複餵藥。</span></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3 class="ih">${ic('pill', 18)}用藥計畫</h3></div>
+        <div class="list">${plans.map((pl) => `<div class="li"><div class="main-txt"><div class="t">${esc(pl.name)}・${esc(pet(pl.petId).name)} ${planTag(pl)}</div>
+          <div class="s">${esc([pl.dose, MED_FREQ[pl.frequency]?.[0], (pl.times || []).join('、')].filter(Boolean).join('・'))}</div>
+          <div class="s">${fmtDate(pl.startDate)} ～ ${pl.endDate ? fmtDate(pl.endDate) : '持續'}${pl.reason ? `・原因：${esc(pl.reason)}` : ''}${pl.notes ? `・${esc(pl.notes)}` : ''}</div></div>
+          <button class="btn sm ghost" data-act="edit-medplan" data-id="${pl.id}">編輯</button></div>`).join('') || '<div class="empty">尚無用藥計畫</div>'}</div>
+      </div>
+    </div>
+    <div class="card tbl-wrap" style="padding:6px 12px">
+      <div class="card-h" style="padding-top:8px"><h3 class="ih">${ic('history', 18)}用藥歷史紀錄</h3><span class="spacer"></span><span class="muted small">共 ${logs.length} 筆</span></div>
+      ${logs.length ? `<table class="tbl"><thead><tr><th>用藥時間</th><th>寵物</th><th>藥品</th><th>劑量</th><th>狀態</th><th>預定時段</th><th>執行者</th><th>備註</th><th></th></tr></thead><tbody>
+        ${logs.slice(0, 200).map((l) => `<tr><td style="white-space:nowrap">${fmtDT(l.givenAt)}</td><td style="white-space:nowrap">${esc(pet(l.petId).name)}</td><td>${esc(l.medName)}</td><td>${esc(l.dose || '—')}</td>
+          <td><span class="tag ${LOG_STATUS[l.status]?.[1] || ''}">${LOG_STATUS[l.status]?.[0] || esc(l.status)}</span></td><td style="white-space:nowrap">${l.scheduledAt ? fmtDT(l.scheduledAt) : '需要時'}</td>
+          <td style="white-space:nowrap">${esc(l.byName)}</td><td class="small">${esc(l.note || '')}</td>
+          <td>${canUndoLog(l) ? `<button class="btn sm ghost danger" data-act="med-undo" data-id="${esc(l.id)}">撤銷</button>` : ''}</td></tr>`).join('')}
+      </tbody></table>` : '<div class="empty">尚無用藥紀錄</div>'}
+    </div>
+  </div>`;
+};
+function medPlanForm(pl, petId) {
+  if (!needPets()) return;
+  const isNew = !pl;
+  openForm({
+    title: isNew ? '新增用藥計畫' : '編輯用藥計畫',
+    data: pl ? { ...pl, times: (pl.times || []).join(', ') } : { petId: petId || db.pets[0].id, frequency: 'daily2', startDate: localDate(new Date()), times: '' },
+    fields: [
+      { name: 'petId', label: '寵物', type: 'select', options: petOptions(), half: true },
+      { name: 'name', label: '藥品名稱', required: true, half: true, placeholder: '例：口服抗生素' },
+      { name: 'reason', label: '使用原因', half: true, placeholder: '例：皮膚炎' },
+      { name: 'dose', label: '劑量', half: true, placeholder: '例：1 顆、0.5 ml' },
+      { name: 'frequency', label: '用藥頻率', type: 'select', options: Object.entries(MED_FREQ).map(([k, [l]]) => [k, l]), half: true },
+      { name: 'times', label: '用藥時間', half: true, placeholder: '例：08:00, 20:00', hint: '留空則依頻率使用預設時間' },
+      { name: 'startDate', label: '開始日期', type: 'date', required: true, half: true },
+      { name: 'endDate', label: '結束日期', type: 'date', half: true, hint: '留空表示持續用藥' },
+      { name: 'notes', label: '備註', type: 'textarea', placeholder: '例：飯後給藥' },
+    ],
+    onSubmit: (v) => {
+      const times = parseTimes(v.times, v.frequency);
+      if (times === null) { toast('用藥時間格式錯誤，請輸入 HH:MM，例如 08:00, 20:00'); return false; }
+      if (v.endDate && v.endDate < v.startDate) { toast('結束日期不可早於開始日期'); return false; }
+      const data = { ...v, times };
+      if (isNew) db.medications.push({ id: uid(), by: meId(), ...data }); else Object.assign(pl, data);
+      save(`${isNew ? '新增' : '更新'}了 ${pet(v.petId).name} 的用藥計畫「${v.name}」`).then((ok) => ok && toast(`已儲存用藥計畫「${v.name}」`));
+    },
+    onDelete: isNew ? null : () => {
+      db.medications = db.medications.filter((x) => x.id !== pl.id);
+      save(`刪除了用藥計畫「${pl.name}」（歷史紀錄保留）`).then((ok) => ok && toast('已刪除用藥計畫，歷史紀錄仍保留'));
+    },
+  });
+}
+function medLogForm(plan, slotKey, at) {
+  const p = pet(plan.petId);
+  openForm({
+    title: `記錄用藥：${plan.name}（${p.name}）`, submitText: '確認記錄',
+    data: { givenAt: localISO(new Date()), dose: plan.dose || '', status: 'done', note: '' },
+    fields: [
+      { name: 'givenAt', label: '實際用藥時間', type: 'datetime-local', required: true, half: true, hint: at ? `預定時段：${fmtDT(at)}` : '需要時使用' },
+      { name: 'dose', label: '實際劑量', half: true },
+      { name: 'status', label: '狀態', type: 'select', options: [['done', '已完成餵藥'], ['skipped', '略過（未給藥）']], half: true },
+      { name: 'note', label: '備註', type: 'textarea', placeholder: '例：混在罐頭裡吃完' },
+    ],
+    onSubmit: (v) => { recordMedLog({ planId: plan.id, petId: plan.petId, medName: plan.name, petName: p.name, slotKey: slotKey || null, scheduledAt: at || null, ...v }); },
+  });
+}
+const medBusy = new Set();
+async function recordMedLog(log) {
+  const key = log.slotKey ? `${log.planId}_${log.slotKey}` : null;
+  if (key && medBusy.has(key)) return; // 防止連點
+  if (key) medBusy.add(key);
+  log.givenAt = String(log.givenAt).slice(0, 16);
+  const text = `${log.status === 'done' ? '完成餵藥' : '略過用藥'}「${log.medName}」（${log.petName}）`;
+  try {
+    if (isCloud()) {
+      await Cloud.recordMedLog(log);
+      toast(`已記錄：${text}`);
+    } else {
+      const dup = key && db.medLogs.find((l) => l.id === key);
+      if (dup) { toast(`這個時段已由 ${dup.byName} 完成，不會重複記錄`); return; }
+      db.medLogs.unshift({ id: key || uid(), petId: log.petId, planId: log.planId, medName: log.medName, slotKey: log.slotKey, scheduledAt: log.scheduledAt, givenAt: log.givenAt, dose: log.dose, status: log.status, byUid: meId(), byName: me().name, note: log.note, createdAt: Date.now() });
+      if (await save(text)) toast(`已記錄：${text}`);
+    }
+  } catch (e) {
+    toast(e.app ? e.message : `記錄失敗：${Cloud ? Cloud.friendly(e) : e.message}`);
+  } finally { if (key) medBusy.delete(key); }
+}
 
 /* =====================================================================
  * 頁面：診所預約（清單 + 月曆）
@@ -772,9 +1111,9 @@ function confirmBooking() {
   if (b.remind === '1440' || b.remind === 'both') mk(1440);
   addNotification('預約成功',`${p.name} 已確認 ${pet(a.petId).name} 的「${a.service}」，時間 ${fmtDT(a.datetime)}`);
   $('#dlg').close(); book = null;
-  save(`線上預約了 ${p.name}「${a.service}」（${pet(a.petId).name}，${fmtDT(a.datetime)}）`, currentRoute() !== 'map');
+  save(`線上預約了 ${p.name}「${a.service}」（${pet(a.petId).name}，${fmtDT(a.datetime)}）`, currentRoute() !== 'map')
+    .then((ok) => ok && toast(isCloud() ? '預約成功！已同步給所有家人' : '預約成功！'));
   if (currentRoute() === 'map') renderChrome();
-  toast('預約成功！已同步通知所有家人');
 }
 
 /* =====================================================================
@@ -846,25 +1185,46 @@ VIEWS.family = () => {
   const f = db.family;
   const acts = db.activity.filter((a) => ui.actFilter === 'all' || a.userId === ui.actFilter);
   const link = `${location.href.split('#')[0]}#/join/${f.code}`;
+  const codeHtml = `<span style="font-size:30px;font-weight:700;letter-spacing:${isCloud() ? 3 : 6}px;font-family:Consolas,monospace;color:var(--primary-d)">${esc(f.code)}</span>`;
+  const inviteCard = !isCloud() ? `
+        <div class="muted small">家庭邀請碼</div>
+        <div class="row" style="margin:4px 0 10px">${codeHtml}
+          <button class="btn sm" data-act="copy" data-text="${esc(link)}">${ic('copy', 15)}複製邀請連結</button>
+          ${isAdmin() ? `<button class="btn sm ghost" data-act="regen-code">${ic('refresh', 15)}重新產生</button>` : ''}</div>
+        <div class="muted small">家人註冊時輸入邀請碼即可綁定同一個寵物群組，共同查看與更新寵物資料。</div>
+        <div class="row" style="margin-top:12px"><button class="btn primary" data-act="join-family">${ic('key', 16)}以邀請碼新增成員</button></div>`
+    : isAdmin() ? `
+        <div class="muted small">家庭邀請碼（管理員可見）</div>
+        ${f.code ? `<div class="row" style="margin:4px 0 6px">${codeHtml}
+            <button class="btn sm" data-act="copy" data-text="${esc(link)}">${ic('copy', 15)}複製邀請連結</button></div>
+          <div class="small ${f.codeExpires && f.codeExpires < Date.now() ? '' : 'muted'}" style="${f.codeExpires && f.codeExpires < Date.now() ? 'color:var(--danger)' : ''}">${f.codeExpires ? `有效期限：${fmtDT(localISO(new Date(f.codeExpires)))}${f.codeExpires < Date.now() ? '（已過期）' : ''}` : ''}</div>`
+          : '<div class="muted" style="margin:6px 0">目前沒有有效的邀請碼</div>'}
+        <div class="row" style="margin-top:10px"><button class="btn primary" data-act="regen-code">${ic('refresh', 15)}${f.code ? '重新產生' : '產生邀請碼'}</button>
+          ${f.code ? `<button class="btn ghost danger" data-act="revoke-code">停用邀請碼</button>` : ''}</div>
+        <div class="muted small" style="margin-top:8px">邀請碼為 8 碼隨機英數字、${7} 天內有效，只能讓家人以「一般成員」身分加入；重新產生或停用後舊代碼立即失效。</div>`
+    : `<div class="muted small">要邀請其他家人，請向家庭管理員索取邀請碼。</div>
+        <div class="row" style="margin-top:12px"><button class="btn" data-act="join-family">${ic('key', 16)}以邀請碼加入其他家庭</button>
+          <button class="btn ghost danger" data-act="leave-family">${ic('logout', 15)}離開這個家庭</button></div>`;
   return `<div class="stack">
     <div class="grid g2">
       <div class="card">
         <div class="card-h"><h3 class="ih">${ic('home', 18)}${esc(f.name)}</h3><span class="spacer"></span>${isAdmin() ? '<button class="btn sm" data-act="edit-family">編輯</button>' : ''}</div>
-        <div class="muted small">家庭邀請碼</div>
-        <div class="row" style="margin:4px 0 10px"><span style="font-size:30px;font-weight:700;letter-spacing:6px;font-family:Consolas,monospace;color:var(--primary-d)">${f.code}</span>
-          <button class="btn sm" data-act="copy" data-text="${esc(link)}">${ic('copy', 15)}複製邀請連結</button>
-          ${isAdmin() ? `<button class="btn sm ghost" data-act="regen-code">${ic('refresh', 15)}重新產生</button>` : ''}</div>
-        <div class="muted small">家人註冊時輸入邀請碼即可綁定同一個寵物群組，共同查看與更新寵物資料。</div>
-        <div class="row" style="margin-top:12px"><button class="btn primary" data-act="join-family">${ic('key', 16)}以邀請碼新增成員</button></div>
+        ${inviteCard}
       </div>
       <div class="card">
-        <div class="card-h"><h3 class="ih">${ic('sync', 18)}資訊即時同步（示範）</h3></div>
-        <ol class="small" style="margin:0;padding-left:18px">
+        <div class="card-h"><h3 class="ih">${ic('sync', 18)}資訊即時同步${isCloud() ? '' : '（示範）'}</h3></div>
+        ${isCloud() ? `<ol class="small" style="margin:0;padding-left:18px">
+          <li>在另一個瀏覽器（或無痕視窗）以另一個帳號登入，並用邀請碼加入此家庭。</li>
+          <li>任一方新增寵物、醫療紀錄、完成餵藥或預約，另一方的畫面會<b>即時更新</b>並跳出通知。</li>
+          <li>資料存放在 Cloud Firestore，透過 onSnapshot 即時監聽；權限由 Security Rules 依家庭成員身分把關。</li>
+        </ol>
+        <div class="muted small" style="margin-top:8px">目前狀態：${esc(Cloud?.syncStatus().text || '')}</div>`
+        : `<ol class="small" style="margin:0;padding-left:18px">
           <li>在新分頁開啟本網站（<a href="${esc(location.href.split('#')[0])}#/home" target="_blank">點我開新分頁</a>）。</li>
           <li>在新分頁右上角切換成另一位家人。</li>
           <li>任一分頁新增紀錄、完成餵藥打卡或預約，另一分頁會<b>即時同步</b>並跳出通知。</li>
         </ol>
-        <div class="muted small" style="margin-top:8px">正式版以 Firebase Realtime Database 達成多裝置同步；本示意版以瀏覽器儲存事件模擬。</div>
+        <div class="muted small" style="margin-top:8px">本機示範模式以瀏覽器儲存事件模擬同步；設定 Firebase 後可使用雲端模式跨裝置同步。</div>`}
       </div>
     </div>
     <div class="card">
@@ -873,7 +1233,7 @@ VIEWS.family = () => {
         ${memberAvatar(m, 'lg')}
         <div class="main-txt"><div class="t">${esc(m.name)} ${m.id === meId() ? '<span class="tag green">你</span>' : ''} ${m.role === '管理員' ? `<span class="tag orange">${ic('crown', 12)}管理員</span>` : ''}</div>
           <div class="s">${esc(m.email || '')}・${db.activity.filter((a) => a.userId === m.id).length} 筆動態</div></div>
-        ${m.id !== meId() ? `<button class="btn sm" data-act="switch-user" data-id="${m.id}">切換身分</button>` : ''}
+        ${m.id !== meId() && !isCloud() ? `<button class="btn sm" data-act="switch-user" data-id="${m.id}">切換身分</button>` : ''}
         ${isAdmin() || m.id === meId() ? `<button class="btn sm ghost" data-act="edit-member" data-id="${m.id}">編輯</button>` : ''}
       </div>`).join('')}</div>
     </div>
@@ -884,7 +1244,7 @@ VIEWS.family = () => {
     </div>
   </div>`;
 };
-VIEWS.join = (code) => { setTimeout(() => { location.hash = '#/family'; actions['join-family'](null, { code }); }, 0); return ''; };
+VIEWS.join = (code) => { setTimeout(() => { location.hash = '#/family'; actions['join-family'](null, { code: decodeURIComponent(code || '') }); }, 0); return ''; };
 
 /* =====================================================================
  * 頁面：我的 / 設定
@@ -895,15 +1255,16 @@ VIEWS.me = () => {
   return `<div class="stack" style="max-width:820px">
     <div class="card row" style="gap:16px">${memberAvatar(m, 'xl')}
       <div style="flex:1"><h2>${esc(m.name)}</h2><div class="muted">${esc(m.email || '')}${m.phone ? '・' + esc(m.phone) : ''}</div>
-        <div class="row" style="margin-top:6px"><span class="tag green">${ic('home', 12)}${esc(db.family.name)}</span><span class="tag">${m.role}</span><span class="tag">${mine} 筆動態</span></div></div>
+        <div class="row" style="margin-top:6px"><span class="tag green">${ic('home', 12)}${esc(db.family.name)}</span><span class="tag">${m.role}</span><span class="tag">${mine} 筆動態</span><span class="tag ${isCloud() ? 'blue' : ''}">${ic('database', 12)}${isCloud() ? '雲端帳號' : '本機示範'}</span></div></div>
       <button class="btn" data-act="edit-member" data-id="${m.id}">編輯個人資料</button></div>
     <div class="grid g2">
       <a class="card li clickable me-link" href="#/pets" style="--cc:#D9A36C"><span class="me-i">${ic('paw', 20)}</span><div class="main-txt"><div class="t">寵物檔案</div><div class="s">${db.pets.length} 隻寵物</div></div>${ic('chevronRight', 18)}</a>
       <a class="card li clickable me-link" href="#/family" style="--cc:#A48CC8"><span class="me-i">${ic('users', 20)}</span><div class="main-txt"><div class="t">家庭共同管理</div><div class="s">${db.family.members.length} 位成員・邀請碼 ${db.family.code}</div></div>${ic('chevronRight', 18)}</a>
+      <a class="card li clickable me-link" href="#/meds" style="--cc:#E98282"><span class="me-i">${ic('pill', 20)}</span><div class="main-txt"><div class="t">用藥管理</div><div class="s">${medSlots(localDate(new Date())).filter((s) => !s.log).length} 個今日待完成時段</div></div>${ic('chevronRight', 18)}</a>
       <a class="card li clickable me-link" href="#/appointments" style="--cc:#76A9D4"><span class="me-i">${ic('calendar', 20)}</span><div class="main-txt"><div class="t">我的預約</div><div class="s">${db.appointments.filter((a) => ['pending', 'confirmed'].includes(a.status) && toDate(a.datetime) >= new Date()).length} 個即將到來</div></div>${ic('chevronRight', 18)}</a>
       <a class="card li clickable me-link" href="#/map" data-act="open-favs" style="--cc:#E4A6B8"><span class="me-i">${ic('heart', 20)}</span><div class="main-txt"><div class="t">家庭收藏地點</div><div class="s">${db.favorites.length} 個地點</div></div>${ic('chevronRight', 18)}</a>
       <a class="card li clickable me-link" href="#/settings" style="--cc:#79B99A"><span class="me-i">${ic('settings', 20)}</span><div class="main-txt"><div class="t">系統設定</div><div class="s">地圖金鑰、通知、資料備份</div></div>${ic('chevronRight', 18)}</a>
-      <button class="card li clickable me-link" data-act="logout" style="--cc:#E98282;text-align:left;font:inherit;color:inherit"><span class="me-i">${ic('logout', 20)}</span><div class="main-txt"><div class="t">登出</div><div class="s">切換其他帳號</div></div>${ic('chevronRight', 18)}</button>
+      <button class="card li clickable me-link" data-act="logout" style="--cc:#E98282;text-align:left;font:inherit;color:inherit"><span class="me-i">${ic('logout', 20)}</span><div class="main-txt"><div class="t">登出</div><div class="s">${isCloud() ? esc(Cloud?.user?.email || '') : '切換其他帳號'}</div></div>${ic('chevronRight', 18)}</button>
     </div>
   </div>`;
 };
@@ -923,26 +1284,72 @@ VIEWS.settings = () => {
     <div class="row"><span>系統通知權限：<b>${'Notification' in window ? { granted: '已允許', denied: '已封鎖', default: '尚未設定' }[Notification.permission] : '不支援'}</b></span><span class="spacer"></span>
       <button class="btn" data-act="notif-perm">要求權限</button><button class="btn" data-act="test-notif">測試通知</button></div>
   </div>
+  ${accountCard()}
   <div class="card">
-    <div class="card-h"><h3 class="ih">${ic('database', 18)}資料管理</h3></div>
+    <div class="card-h"><h3 class="ih">${ic('database', 18)}資料儲存位置</h3><span class="spacer"></span><span class="provider ${isCloud() ? 'g' : 'o'}">${isCloud() ? '雲端模式' : '本機示範模式'}</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>功能</th><th>儲存位置</th></tr></thead><tbody>
+      ${[['寵物檔案、醫療紀錄、美容照護、預約、提醒事項', 1], ['用藥計畫、用藥歷史紀錄', 1], ['家庭群組、成員與角色、共同管理動態、家庭收藏地點', 1]].map(([k]) => `<tr><td>${k}</td><td>${isCloud() ? '<span class="tag blue">Cloud Firestore</span>' : '<span class="tag">此瀏覽器 localStorage</span>'}</td></tr>`).join('')}
+      <tr><td>帳號與密碼</td><td>${isCloud() ? '<span class="tag blue">Firebase Authentication</span>（本系統不保存密碼）' : '<span class="tag">示範帳號（無真實密碼）</span>'}</td></tr>
+      <tr><td>站內通知紀錄、Google Maps 金鑰、地圖搜尋結果</td><td><span class="tag">此瀏覽器（不上傳）</span></td></tr>
+    </tbody></table></div>
+  </div>
+  ${isCloud() ? migrateCard() : ''}
+  <div class="card">
+    <div class="card-h"><h3 class="ih">${ic('download', 18)}資料備份</h3></div>
     <div class="row">
       <button class="btn" data-act="export">${ic('download', 16)}匯出 JSON 備份</button>
-      <label class="btn">${ic('upload', 16)}匯入備份<input type="file" accept=".json,application/json" id="import-file" hidden></label>
-      <button class="btn danger" data-act="reset">${ic('rotate', 16)}重設為示範資料</button>
+      ${isCloud() ? '' : `<label class="btn">${ic('upload', 16)}匯入備份<input type="file" accept=".json,application/json" id="import-file" hidden></label>
+      <button class="btn danger" data-act="reset">${ic('rotate', 16)}重設為示範資料</button>`}
     </div>
+    ${isCloud() ? '<div class="small muted" style="margin-top:6px">匯出目前家庭的雲端資料（JSON）。雲端模式不提供直接覆蓋匯入，以免覆蓋其他家人的資料；本機資料請使用上方的「移轉到雲端」。</div>' : ''}
   </div>
   <div class="card">
-    <div class="card-h"><h3 class="ih">${ic('grid', 18)}系統架構對照（專題規格 → 網頁示意版）</h3></div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>專題規格</th><th>示意版實作</th></tr></thead><tbody>
-      <tr><td>前端：Flutter / Android Studio</td><td>HTML + CSS + JavaScript（RWD，手機版底部導覽：首頁／地圖／通知／我的）</td></tr>
-      <tr><td>後端：Java ／ 資料庫：Firebase、MySQL</td><td>瀏覽器 localStorage；資料表對應 ER Model（User、Pet、Family_Member、Medical_Record、Grooming_Record、Appointment、Location）</td></tr>
+    <div class="card-h"><h3 class="ih">${ic('grid', 18)}系統架構對照（專題規格 → 網頁版）</h3></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>專題規格</th><th>網頁版實作</th></tr></thead><tbody>
+      <tr><td>前端：Flutter / Android Studio</td><td>HTML + CSS + JavaScript（RWD，手機版底部導覽：首頁／地圖／通知／我的），部署於 GitHub Pages</td></tr>
+      <tr><td>後端／資料庫：Firebase</td><td>Firebase Authentication（電子郵件／密碼）＋ Cloud Firestore（家庭為單位的資料隔離、Security Rules 權限控管、onSnapshot 即時同步、Transaction 防止重複餵藥紀錄）；未設定時以 localStorage 本機示範</td></tr>
       <tr><td>地圖服務：Google Maps API</td><td>Maps JavaScript API、Places API (New) 文字搜尋、Directions 路線規劃、Google Maps 導航連結；無金鑰時以 OpenStreetMap 備援</td></tr>
-      <tr><td>通知：Firebase Cloud Messaging</td><td>瀏覽器 Notification API + 站內提醒排程</td></tr>
-      <tr><td>家庭共同管理</td><td>邀請碼綁定、角色權限、動態紀錄、跨分頁即時同步</td></tr>
+      <tr><td>通知：Firebase Cloud Messaging</td><td>瀏覽器 Notification API + 站內提醒排程（尚未串接 FCM）</td></tr>
+      <tr><td>家庭共同管理</td><td>8 碼隨機邀請碼（7 天有效、管理員可停用）、管理員／成員權限、動態紀錄、跨帳號即時同步</td></tr>
     </tbody></table></div>
   </div>
 </div>`;
 };
+function accountCard() {
+  if (!isCloud()) {
+    return `<div class="card"><div class="card-h"><h3 class="ih">${ic('user', 18)}帳號與雲端</h3></div>
+      <div class="small">目前為<b>本機示範模式</b>：資料只存在此瀏覽器的 localStorage，不會上傳。</div>
+      ${FB_CONFIGURED ? `<div class="row" style="margin-top:10px"><button class="btn primary" data-act="use-cloud">${ic('database', 16)}切換到雲端模式（Firebase 帳號）</button></div>
+        <div class="small muted" style="margin-top:6px">切換不會刪除本機資料；登入雲端並建立家庭後，可在設定頁把本機資料移轉到雲端。</div>`
+        : '<div class="small muted" style="margin-top:6px">尚未在 firebase-config.js 填入 Firebase 設定，因此無法使用雲端模式。</div>'}</div>`;
+  }
+  const s = Cloud.syncStatus();
+  return `<div class="card"><div class="card-h"><h3 class="ih">${ic('user', 18)}帳號與雲端</h3><span class="spacer"></span><span class="sync-line ${s.cls}">${esc(s.text)}</span></div>
+    <div class="grid g2" style="gap:4px 18px">
+      <div><span class="muted small">登入帳號</span><div>${esc(Cloud.user?.email || '')}</div></div>
+      <div><span class="muted small">使用者 UID</span><div style="font-family:Consolas,monospace;font-size:13px;word-break:break-all">${esc(Cloud.uid || '')}</div></div>
+      <div><span class="muted small">Firebase 專案</span><div>${esc(FB_CFG.projectId)}</div></div>
+      <div><span class="muted small">家庭 ID ／ 角色</span><div style="font-family:Consolas,monospace;font-size:13px;word-break:break-all">${esc(db.family.id)}・${isAdmin() ? '管理員' : '成員'}</div></div>
+    </div>
+    ${Cloud.lastWriteError ? `<div class="small" style="color:var(--danger);margin-top:8px">上次儲存失敗：${esc(Cloud.lastWriteError)}</div>` : ''}
+    <div class="row" style="margin-top:10px"><button class="btn" data-act="logout">${ic('logout', 16)}登出</button><button class="btn ghost" data-act="use-local">改用本機示範模式</button></div></div>`;
+}
+function readLocalData() { try { const d = JSON.parse(store.get(KEY)); return d && d.version === 2 ? d : null; } catch (e) { return null; } }
+function migrateCard() {
+  const d = readLocalData();
+  const n = d ? { pets: d.pets?.length || 0, rec: ['medical', 'grooming', 'appointments', 'reminders', 'medications'].reduce((s, k) => s + (d[k]?.length || 0), 0), fav: d.favorites?.length || 0 } : null;
+  return `<div class="card"><div class="card-h"><h3 class="ih">${ic('upload', 18)}將本機資料移轉到雲端</h3></div>
+    ${!d ? '<div class="small muted">此瀏覽器沒有本機資料。</div>' : `
+      <div class="small">此瀏覽器的本機資料：${esc(d.family?.name || '')}・${n.pets} 隻寵物、${n.rec} 筆紀錄（醫療／美容／預約／提醒／用藥計畫）、${n.fav} 個收藏地點。</div>
+      <ul class="small muted" style="margin:6px 0;padding-left:18px">
+        <li>資料會<b>新增</b>到目前的家庭「${esc(db.family.name)}」，不會覆蓋家庭中既有的資料。</li>
+        <li>同一份本機資料只能匯入同一個家庭一次（伺服器端檢查），不會重複匯入。</li>
+        <li>紀錄者會標示為你；本機的示範帳號、密碼、通知紀錄與用藥紀錄不會上傳。</li>
+        <li>匯入後本機資料<b>仍保留</b>，不會被清除。</li>
+      </ul>
+      ${isAdmin() ? `<button class="btn primary" data-act="migrate-local">${ic('upload', 16)}確認並移轉到雲端</button>` : '<div class="small muted">只有家庭管理員可以執行移轉。</div>'}`}
+  </div>`;
+}
 
 /* =====================================================================
  * 表單定義（CRUD）
@@ -967,10 +1374,11 @@ function petForm(p) {
       if (isNew) { db.pets.push({ id: uid(), color: PET_COLORS[db.pets.length % PET_COLORS.length], ...v }); save(`新增了寵物「${v.name}」`); }
       else { Object.assign(p, v); save(`更新了 ${p.name} 的基本資料`); }
     },
-    onDelete: isNew ? null : () => {
+    // 刪除寵物會一併刪除其所有紀錄，僅限管理員
+    onDelete: isNew || !isAdmin() ? null : () => {
       db.pets = db.pets.filter((x) => x.id !== p.id);
-      ['medical', 'grooming', 'appointments', 'reminders'].forEach((k) => { db[k] = db[k].filter((r) => r.petId !== p.id); });
-      save(`移除了寵物「${p.name}」`); location.hash = '#/pets';
+      ['medical', 'grooming', 'appointments', 'reminders', 'medications', 'medLogs'].forEach((k) => { db[k] = (db[k] || []).filter((r) => r.petId !== p.id); });
+      save(`移除了寵物「${p.name}」及其所有紀錄`).then((ok) => ok && toast(`已刪除「${p.name}」及相關紀錄`)); location.hash = '#/pets';
     },
   });
 }
@@ -998,8 +1406,9 @@ function medForm(r, preset = {}) {
       if (isNew) db.medical.push({ id: uid(), by: meId(), ...v }); else Object.assign(r, v);
       if (v.weight) { const latest = db.medical.filter((m) => m.petId === v.petId && m.weight).sort((a, b) => b.date.localeCompare(a.date))[0]; const pp = db.pets.find((x) => x.id === v.petId); if (latest && pp) pp.weight = latest.weight; }
       autoReminder(v.petId, `${v.type}：${v.title}（回診/施打）`, v.nextDate, '09:00', 'med');
-      save(`${isNew ? '新增' : '更新'}了 ${pet(v.petId).name} 的醫療紀錄「${v.title}」`, currentRoute() !== 'map');
-      if (currentRoute() === 'map') { renderChrome(); toast('已新增醫療紀錄'); }
+      const onMap = currentRoute() === 'map';
+      save(`${isNew ? '新增' : '更新'}了 ${pet(v.petId).name} 的醫療紀錄「${v.title}」`, !onMap).then((ok) => ok && onMap && toast('已新增醫療紀錄'));
+      if (onMap) renderChrome();
     },
     onDelete: isNew ? null : () => { db.medical = db.medical.filter((x) => x.id !== r.id); save(`刪除了 ${pet(r.petId).name} 的醫療紀錄「${r.title}」`); },
   });
@@ -1022,8 +1431,9 @@ function groomForm(r, preset = {}) {
     onSubmit: (v) => {
       if (isNew) db.grooming.push({ id: uid(), by: meId(), ...v }); else Object.assign(r, v);
       autoReminder(v.petId, `${v.type}（定期照護）`, v.nextDate, '09:00', 'groom');
-      save(`${isNew ? '新增' : '更新'}了 ${pet(v.petId).name} 的美容紀錄「${v.type}」`, currentRoute() !== 'map');
-      if (currentRoute() === 'map') { renderChrome(); toast('已新增美容紀錄'); }
+      const onMap = currentRoute() === 'map';
+      save(`${isNew ? '新增' : '更新'}了 ${pet(v.petId).name} 的美容紀錄「${v.type}」`, !onMap).then((ok) => ok && onMap && toast('已新增美容紀錄'));
+      if (onMap) renderChrome();
     },
     onDelete: isNew ? null : () => { db.grooming = db.grooming.filter((x) => x.id !== r.id); save(`刪除了 ${pet(r.petId).name} 的美容紀錄「${r.type}」`); },
   });
@@ -1081,7 +1491,33 @@ function remForm(r, petId) {
     onDelete: isNew ? null : () => { db.reminders = db.reminders.filter((x) => x.id !== r.id); save(`刪除了提醒「${r.title}」`); },
   });
 }
+/* 雲端模式成員編輯：本人可改稱呼／電話；管理員可調整他人角色或移出家庭（Security Rules 同步把關） */
+function cloudMemberForm(m) {
+  const self = m.id === meId();
+  if (!self && !isAdmin()) return;
+  const fail = (e) => toast('儲存失敗：' + Cloud.friendly(e));
+  openForm({
+    title: self ? '編輯個人資料' : `管理成員：${m.name}`, data: m,
+    fields: self
+      ? [{ name: 'name', label: '稱呼', required: true, half: true, hint: '頭像會顯示稱呼的第一個字' }, { name: 'phone', label: '電話', half: true }]
+      : [{ name: 'role', label: '角色', type: 'select', options: ['管理員', '成員'], hint: '管理員可管理邀請碼、成員角色、刪除寵物與匯入資料' }],
+    onSubmit: (v) => {
+      if (self) {
+        if (!v.name) { toast('請輸入稱呼'); return false; }
+        Cloud.updateMember(m.id, { name: v.name.slice(0, 30), phone: (v.phone || '').slice(0, 30) }).then(() => Cloud.updateMyName(v.name)).then(() => toast('已更新個人資料')).catch(fail);
+      } else if (v.role !== m.role) {
+        Cloud.updateMember(m.id, { role: v.role === '管理員' ? 'admin' : 'member' })
+          .then(() => { toast(`已將 ${m.name} 設為${v.role}`); Cloud.addActivity(`將「${m.name}」的角色設為${v.role}`); }).catch(fail);
+      }
+    },
+    onDelete: !self && isAdmin() ? () => {
+      Cloud.addActivity(`將「${m.name}」移出家庭`)
+        .then(() => Cloud.removeMember(m.id)).then(() => toast(`已將 ${m.name} 移出家庭`)).catch(fail);
+    } : null,
+  });
+}
 function memberForm(m) {
+  if (isCloud()) return cloudMemberForm(m);
   const admins = db.family.members.filter((x) => x.role === '管理員');
   openForm({
     title: `編輯成員：${m.name}`, data: m,
@@ -1117,7 +1553,48 @@ const findBy = (k, id) => db[k].find((x) => x.id === id);
 const actions = {
   'auth-mode': (el) => { authUi.mode = el.dataset.id; render(); },
   'quick-login': (el) => { setSession(el.dataset.id); toast(`歡迎回來，${member(el.dataset.id).name}！`); location.hash = '#/home'; render(); },
-  logout: () => { store.set(SESSION, null); store.set(SESSION, null, sessionStorage); closeDropdowns(); render(); },
+  logout: () => {
+    closeDropdowns();
+    if (isCloud()) {
+      if (!Cloud) return;
+      authUi.mode = 'login';
+      Cloud.logout().then(() => { db.notifications = []; location.hash = '#/home'; render(); toast('已登出'); }).catch((e) => toast('登出失敗：' + Cloud.friendly(e)));
+      return;
+    }
+    store.set(SESSION, null); store.set(SESSION, null, sessionStorage); render();
+  },
+  reload: () => location.reload(),
+  'use-local': () => { if (isCloud() && !confirm('切換到本機示範模式？雲端資料仍保留在 Firebase，之後可再切回雲端模式登入。')) return; store.set('petlife.mode', 'local'); location.hash = '#/home'; location.reload(); },
+  'use-cloud': () => { store.set('petlife.mode', 'cloud'); location.hash = '#/home'; location.reload(); },
+  'forgot-pw': () => {
+    const email = $('#login-form [name=email]')?.value.trim() || prompt('請輸入註冊時使用的電子郵件：');
+    if (!email) return;
+    Cloud.resetPassword(email).then(() => toast(`已寄出重設密碼信到 ${email}（若此信箱有註冊）`)).catch((e) => toast('寄送失敗：' + Cloud.friendly(e)));
+  },
+  'revoke-code': () => {
+    if (!confirm('停用後，目前的邀請碼將無法再用來加入家庭。確定停用？')) return;
+    Cloud.revokeInvite().then(() => { toast('已停用邀請碼'); Cloud.addActivity('停用了家庭邀請碼'); }).catch((e) => toast('停用失敗：' + Cloud.friendly(e)));
+  },
+  'leave-family': () => {
+    if (!confirm(`確定要離開「${db.family.name}」？離開後將無法查看這個家庭的寵物資料，需要新的邀請碼才能再加入。`)) return;
+    Cloud.leaveFamily().then(() => toast('已離開家庭')).catch((e) => toast('離開失敗：' + Cloud.friendly(e)));
+  },
+  'migrate-local': () => {
+    const d = readLocalData(); if (!d) return toast('此瀏覽器沒有本機資料');
+    if (!confirm(`將本機的 ${d.pets?.length || 0} 隻寵物與相關紀錄新增到雲端家庭「${db.family.name}」？\n本機資料會保留，不會被刪除。`)) return;
+    Cloud.migrateLocal(d).then((r) => toast(`移轉完成：已上傳 ${r.total} 筆資料到雲端`)).catch((e) => toast('移轉失敗：' + (e.app ? e.message : Cloud.friendly(e))));
+  },
+  'add-medplan': (el) => medPlanForm(null, el?.dataset.pet),
+  'edit-medplan': (el) => medPlanForm(findBy('medications', el.dataset.id)),
+  'med-give': (el) => { const pl = findBy('medications', el.dataset.id); if (pl) medLogForm(pl, el.dataset.slot, el.dataset.at); },
+  'med-undo': (el) => {
+    const l = db.medLogs.find((x) => String(x.id) === el.dataset.id); if (!l) return;
+    if (!confirm(`撤銷 ${fmtDT(l.givenAt)}「${l.medName}」的用藥紀錄？`)) return;
+    db.medLogs = db.medLogs.filter((x) => x !== l);
+    save(`撤銷了「${l.medName}」（${pet(l.petId).name}）${fmtDT(l.givenAt)} 的用藥紀錄`).then((ok) => ok && toast('已撤銷用藥紀錄'));
+  },
+  'med-day': (el) => { const n = Number(el.dataset.id); if (!n) ui.medDay = localDate(new Date()); else { const d = toDate(ui.medDay || localDate(new Date())); d.setDate(d.getDate() + n); ui.medDay = localDate(d); } render(); },
+  'go-meds': () => { ui.medDay = localDate(new Date()); location.hash = '#/meds'; },
   'add-pet': () => petForm(),
   'edit-pet': (el) => petForm(findBy('pets', el.dataset.id)),
   'print-pet': (el) => printPet(findBy('pets', el.dataset.id)),
@@ -1166,15 +1643,36 @@ const actions = {
   },
   'switch-menu': () => {
     const p = $('#me-panel'); const open = p.hidden; closeDropdowns(); if (!open) return;
+    if (isCloud()) {
+      const s = Cloud.syncStatus();
+      p.innerHTML = `<div class="dd-title">已登入（雲端帳號）</div><div class="dd-item" style="cursor:default">${memberAvatar(me())}<span style="flex:1">${esc(me().name)}<div class="small muted">${esc(Cloud.user?.email || '')}</div></span><span class="tag">${me().role}</span></div>
+        <div class="dd-item" style="cursor:default"><span class="sync-line ${s.cls}">${ic('database', 14)}${esc(s.text)}</span></div>
+        <a class="dd-item" href="#/me">${ic('user', 18)}我的</a><a class="dd-item" href="#/settings">${ic('settings', 18)}設定</a><button class="dd-item" data-act="logout">${ic('logout', 18)}登出</button>`;
+      p.hidden = false; return;
+    }
     p.innerHTML = `<div class="dd-title">切換家庭成員（示範同步用）</div>${db.family.members.map((m) => `<button class="dd-item" data-act="switch-user" data-id="${m.id}">${memberAvatar(m)}<span style="flex:1">${esc(m.name)}<div class="small muted">${m.role}</div></span>${m.id === meId() ? `<span style="color:var(--primary)">${ic('check', 18)}</span>` : ''}</button>`).join('')}
       <a class="dd-item" href="#/me">${ic('user', 18)}我的</a><button class="dd-item" data-act="logout">${ic('logout', 18)}登出</button>`;
     p.hidden = false;
   },
-  'switch-user': (el) => { store.set(SESSION, el.dataset.id, sessionStorage); closeDropdowns(); toast(`已切換為「${member(el.dataset.id).name}」`); render(); },
+  'switch-user': (el) => { if (isCloud()) return; store.set(SESSION, el.dataset.id, sessionStorage); closeDropdowns(); toast(`已切換為「${member(el.dataset.id).name}」`); render(); },
   'edit-member': (el) => memberForm(db.family.members.find((m) => m.id === el.dataset.id)),
-  'edit-family': () => openForm({ title: '編輯家庭群組', data: db.family, fields: [{ name: 'name', label: '家庭名稱', required: true }], onSubmit: (v) => { db.family.name = v.name; save(`將家庭名稱改為「${v.name}」`); } }),
-  'regen-code': () => { db.family.code = genCode(); save('重新產生了家庭邀請碼'); },
-  'join-family': (el, pre = {}) => openForm({
+  'edit-family': () => openForm({
+    title: '編輯家庭群組', data: db.family, fields: [{ name: 'name', label: '家庭名稱', required: true }],
+    onSubmit: (v) => {
+      if (!isCloud()) { db.family.name = v.name; save(`將家庭名稱改為「${v.name}」`); return; }
+      Cloud.renameFamily(v.name).then(() => { toast('已更新家庭名稱'); Cloud.addActivity(`將家庭名稱改為「${v.name}」`); }).catch((e) => toast('儲存失敗：' + Cloud.friendly(e)));
+    },
+  }),
+  'regen-code': () => {
+    if (!isCloud()) { db.family.code = genCode(); save('重新產生了家庭邀請碼'); return; }
+    if (!isAdmin()) return toast('只有管理員可以產生邀請碼');
+    Cloud.regenInvite().then((c) => { toast(`已產生新的邀請碼 ${c}（7 天內有效）`); Cloud.addActivity('產生了新的家庭邀請碼'); }).catch((e) => toast('產生邀請碼失敗：' + Cloud.friendly(e)));
+  },
+  'join-family': (el, pre = {}) => (isCloud() ? openForm({
+    title: '以邀請碼加入家庭', submitText: '加入', data: { code: pre.code || '' },
+    fields: [{ name: 'code', label: '家庭邀請碼', required: true, placeholder: '8 碼英數字', hint: '加入後畫面會切換到新家庭；你在原家庭的成員身分仍會保留。' }],
+    onSubmit: (v) => { cloudJoinFamily(null, v.code); },
+  }) : openForm({
     title: '以邀請碼加入家庭', submitText: '加入', data: { code: pre.code || '' },
     fields: [
       { name: 'code', label: '家庭邀請碼', required: true, placeholder: '6 碼英數字', hint: `示範用：目前家庭的邀請碼是 ${db.family.code}` },
@@ -1183,17 +1681,17 @@ const actions = {
     ],
     onSubmit: (v) => {
       if (v.code.toUpperCase() !== db.family.code) { toast('邀請碼錯誤'); return false; }
-      const m = { id: uid(), name: v.name, email: v.email, password: '1234', phone: '', role: '成員', color: MEMBER_COLORS[db.family.members.length % MEMBER_COLORS.length] };
+      const m = { id: uid(), name: v.name, email: v.email, phone: '', role: '成員', color: MEMBER_COLORS[db.family.members.length % MEMBER_COLORS.length] };
       db.family.members.push(m);
-      save(`邀請「${v.name}」加入了家庭`); toast(`已加入！${v.name} 可用 ${v.email} / 1234 登入`);
+      save(`邀請「${v.name}」加入了家庭`); toast(`已加入！可在登入頁點選「${v.name}」進入（本機示範模式不設密碼）`);
     },
-  }),
+  })),
   copy: (el) => { navigator.clipboard?.writeText(el.dataset.text).then(() => toast('已複製到剪貼簿'), () => prompt('請手動複製：', el.dataset.text)); },
   export: () => {
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `petlife-backup-${localDate(new Date())}.json`; a.click();
   },
-  reset: () => { if (confirm('確定要清除所有資料並還原為示範資料？')) { db = seed(); setSession('m1'); save('重設了示範資料'); toast('已重設'); } },
+  reset: () => { if (isCloud()) return; if (confirm('確定要清除所有資料並還原為示範資料？')) { db = seed(); setSession('m1'); save('重設了示範資料'); toast('已重設'); } },
   'save-key': () => { store.set('petlife.gkey', $('#gkey').value.trim() || null); gmFailed = false; toast('已儲存，重新載入以套用…'); setTimeout(() => location.reload(), 600); },
   'clear-key': () => { store.set('petlife.gkey', null); toast('已清除，重新載入…'); setTimeout(() => location.reload(), 600); },
 };
@@ -1212,7 +1710,8 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   if (e.target.id === 'import-file') {
     const file = e.target.files[0]; if (!file) return;
-    file.text().then((t) => { const d = JSON.parse(t); if (d.version !== 2) throw new Error('格式不符'); db = d; save('匯入了備份資料'); toast('匯入成功'); }).catch((err) => toast('匯入失敗：' + err.message));
+    if (isCloud()) { toast('雲端模式不支援直接匯入備份檔'); return; }
+    file.text().then((t) => { const d = JSON.parse(t); if (d.version !== 2 || !d.family?.members) throw new Error('格式不符'); d.medications = d.medications || []; d.medLogs = d.medLogs || []; db = d; save('匯入了備份資料'); toast('匯入成功'); }).catch((err) => toast('匯入失敗：' + err.message));
   }
 });
 
@@ -2057,8 +2556,8 @@ Object.assign(actions, {
   'map-fav': () => {
     const p = mapState.selected; const i = db.favorites.findIndex((f) => f.id === p.id);
     const { dist, _rev, _pfLoading, ...clean } = p;
-    if (i >= 0) { db.favorites.splice(i, 1); save(`取消收藏「${p.name}」`, false); toast(`已取消收藏「${p.name}」`); }
-    else { db.favorites.push(clean); save(`收藏了地點「${p.name}」`, false); toast(`已加入家庭收藏「${p.name}」`); }
+    if (i >= 0) { db.favorites.splice(i, 1); save(`取消收藏「${p.name}」`, false).then((ok) => ok && toast(`已取消收藏「${p.name}」`)); }
+    else { db.favorites.push(clean); save(`收藏了地點「${p.name}」`, false).then((ok) => ok && toast(`已加入家庭收藏「${p.name}」`)); }
     renderChrome(); renderMapAll();
   },
   'map-book': () => openBooking(mapState.selected),
@@ -2082,10 +2581,36 @@ document.addEventListener('keydown', (e) => {
 /* =====================================================================
  * 啟動
  * ===================================================================== */
-{ // 示範用：網址加上 ?as=m1 可直接以該成員登入（方便展示 / 截圖）
+if (!isCloud()) { // 本機示範用：網址加上 ?as=m1 可直接以該成員登入（方便展示 / 截圖）
   const as = new URLSearchParams(location.search).get('as');
   if (as && db.family.members.some((m) => m.id === as)) setSession(as);
 }
+{ // 邀請連結 #/join/CODE：先記下代碼，登入或註冊後在「建立／加入家庭」畫面自動帶入
+  const m = location.hash.match(/^#\/join\/([A-Za-z0-9]+)/);
+  if (m) store.set('petlife.joinCode', m[1].toUpperCase(), sessionStorage);
+}
+/* 雲端模式：載入 cloud.js（Firebase SDK 由 gstatic CDN 以 ES Module 載入，不需建置工具） */
+async function bootCloud() {
+  try {
+    const mod = await import('./cloud.js');
+    Cloud = mod.createCloud(FB_CFG, {
+      getDb: () => db,
+      toast,
+      render: () => { if (meId() && currentRoute() === 'map' && MP) { renderChrome(); renderMapAll(); } else render(); },
+      onRemoteActivity: (a) => toast(`${member(a.userId).name}${a.text}`, 'sync'),
+      onReady: () => {
+        db.notifications = loadLocalNotifs();
+        if (location.hash.startsWith('#/join/')) render();
+        checkReminders();
+      },
+    });
+  } catch (e) {
+    console.error('Firebase 初始化失敗', e);
+    cloudBootError = `Firebase 初始化失敗：${e?.message || e}。請確認網路連線，或檢查 firebase-config.js 設定。`;
+  }
+  render();
+}
+if (isCloud()) bootCloud();
 render();
 checkReminders();
 setInterval(checkReminders, 20000);

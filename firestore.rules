@@ -1,0 +1,294 @@
+rules_version = '2';
+
+// =====================================================================
+// PetLife+ Cloud Firestore Security Rules
+// ---------------------------------------------------------------------
+// 原則：
+//  1. 未登入者不能讀寫任何資料（沒有任何 allow ... if true）。
+//  2. 權限一律以伺服器端的 families/{fid}/members/{uid} 文件判斷，
+//     不信任前端傳入的 familyId 或角色欄位。
+//  3. 家庭是資料隔離的邊界：只有該家庭的成員能讀寫底下的資料。
+//  4. 管理員（admin）才能：改家庭名稱、產生／停用邀請碼、調整他人角色、
+//     移除成員、刪除寵物、匯入本機資料。
+//  5. 建立者／修改者與時間戳記必須是本人 UID 與伺服器時間，無法偽造。
+//  6. 用藥紀錄只能新增，不能覆寫；同一用藥時段的文件 ID 固定，
+//     因此同一時段不會產生第二筆完成紀錄。
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- 共用函式 ----------
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function d() { return request.resource.data; }
+    function famPath(fid) { return /databases/$(database)/documents/families/$(fid); }
+    function memberPath(fid) { return /databases/$(database)/documents/families/$(fid)/members/$(request.auth.uid); }
+    function isMember(fid) { return signedIn() && exists(memberPath(fid)); }
+    function isAdmin(fid) { return isMember(fid) && get(memberPath(fid)).data.role == 'admin'; }
+
+    // 文字欄位：選填（可為 null 或不存在），若有值則必須是字串且長度不超過 max
+    function txt(k, max) { return d().get(k, null) == null || (d()[k] is string && d()[k].size() <= max); }
+    // 文字欄位：必填
+    function reqTxt(k, min, max) { return d().get(k, null) is string && d()[k].size() >= min && d()[k].size() <= max; }
+    // 數字欄位：選填（表單空白時為空字串）
+    function num(k) { return d().get(k, null) == null || d()[k] is number || d()[k] == ''; }
+    function bool(k) { return d().get(k, null) == null || d()[k] is bool; }
+
+    function metaKeys() { return ['createdBy', 'createdAt', 'updatedBy', 'updatedAt']; }
+    function createMeta() {
+      return d().createdBy == request.auth.uid && d().updatedBy == request.auth.uid
+        && d().createdAt == request.time && d().updatedAt == request.time;
+    }
+    function updateMeta() {
+      return d().createdBy == resource.data.createdBy && d().createdAt == resource.data.createdAt
+        && d().updatedBy == request.auth.uid && d().updatedAt == request.time;
+    }
+    // 「紀錄者」欄位 by：新增時必須是本人，修改時不可變更
+    function byOnCreate() { return d().get('by', request.auth.uid) == request.auth.uid; }
+    function byOnUpdate() { return d().get('by', null) == resource.data.get('by', null); }
+    // 紀錄所屬寵物必須存在於同一個家庭（existsAfter：支援同一批次建立寵物與紀錄）
+    function petOk(fid) {
+      return d().petId is string
+        && existsAfter(/databases/$(database)/documents/families/$(fid)/pets/$(d().petId));
+    }
+    function writeRecord(fid) {
+      return isMember(fid) && petOk(fid)
+        && ((resource == null && createMeta() && byOnCreate()) || (resource != null && updateMeta() && byOnUpdate()));
+    }
+    function validInvite(fid, code) {
+      return code is string
+        && get(/databases/$(database)/documents/invites/$(code)).data.familyId == fid
+        && get(/databases/$(database)/documents/invites/$(code)).data.expiresAt > request.time
+        && get(famPath(fid)).data.inviteCode == code;
+    }
+
+    // ---------- 使用者個人資料（只有本人能讀寫） ----------
+    match /users/{uid} {
+      allow get: if isSelf(uid);
+      allow create: if isSelf(uid)
+        && d().keys().hasOnly(['displayName', 'email', 'familyId', 'createdAt', 'updatedAt'])
+        && reqTxt('displayName', 1, 30)
+        && d().email == request.auth.token.email
+        && d().familyId == null
+        && d().createdAt == request.time && d().updatedAt == request.time;
+      // 只能把 familyId 指向「自己確實是成員」的家庭（或設為 null 表示離開）
+      allow update: if isSelf(uid)
+        && d().diff(resource.data).affectedKeys().hasOnly(['displayName', 'familyId', 'updatedAt'])
+        && reqTxt('displayName', 1, 30)
+        && d().updatedAt == request.time
+        && (d().familyId == null
+            || (d().familyId is string
+                && existsAfter(/databases/$(database)/documents/families/$(d().familyId)/members/$(uid))));
+      allow list, delete: if false;
+    }
+
+    // ---------- 家庭邀請碼（只能以代碼直接讀取，無法列舉） ----------
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && code.size() == 8
+        && d().keys().hasOnly(['familyId', 'familyName', 'createdBy', 'createdAt', 'expiresAt'])
+        && d().familyId is string
+        && isAdmin(d().familyId)
+        && txt('familyName', 40)
+        && d().createdBy == request.auth.uid
+        && d().createdAt == request.time
+        && d().expiresAt is timestamp
+        && d().expiresAt > request.time
+        && d().expiresAt < request.time + duration.value(8, 'd')
+        && getAfter(famPath(d().familyId)).data.inviteCode == code;
+      allow update: if false;
+      allow delete: if signedIn() && isAdmin(resource.data.familyId);
+    }
+
+    // ---------- 家庭群組 ----------
+    match /families/{fid} {
+      allow get: if isMember(fid);
+      allow list: if false;
+      allow create: if signedIn()
+        && d().keys().hasOnly(['name', 'ownerId', 'inviteCode', 'createdAt', 'updatedAt', 'updatedBy'])
+        && reqTxt('name', 1, 40)
+        && d().ownerId == request.auth.uid
+        && d().inviteCode == null
+        && d().createdAt == request.time && d().updatedAt == request.time
+        && d().updatedBy == request.auth.uid;
+      allow update: if isAdmin(fid)
+        && d().diff(resource.data).affectedKeys().hasOnly(['name', 'inviteCode', 'updatedAt', 'updatedBy'])
+        && reqTxt('name', 1, 40)
+        && d().updatedBy == request.auth.uid && d().updatedAt == request.time
+        && (d().inviteCode == null
+            || (d().inviteCode is string
+                && getAfter(/databases/$(database)/documents/invites/$(d().inviteCode)).data.familyId == fid));
+      allow delete: if false;
+
+      // ----- 家庭成員 -----
+      match /members/{mid} {
+        allow read: if isMember(fid);
+        // 加入方式只有兩種：
+        //  (a) 建立家庭的人，在同一批次中成為第一位管理員
+        //  (b) 持有該家庭目前有效的邀請碼，以「一般成員」身分加入
+        allow create: if isSelf(mid)
+          && d().uid == mid
+          && reqTxt('name', 1, 30)
+          && d().email == request.auth.token.email
+          && txt('color', 20) && txt('phone', 30)
+          && d().joinedAt == request.time
+          && (
+            (d().keys().hasOnly(['uid', 'name', 'email', 'role', 'color', 'phone', 'joinedAt'])
+              && d().role == 'admin'
+              && !exists(famPath(fid))
+              && getAfter(famPath(fid)).data.ownerId == request.auth.uid)
+            ||
+            (d().keys().hasOnly(['uid', 'name', 'email', 'role', 'color', 'phone', 'joinedAt', 'inviteCode'])
+              && d().role == 'member'
+              && validInvite(fid, d().inviteCode))
+          );
+        // 本人只能改自己的稱呼、電話、顏色；管理員只能調整「其他人」的角色
+        allow update: if
+          (isSelf(mid) && isMember(fid)
+            && d().diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'color'])
+            && reqTxt('name', 1, 30) && txt('phone', 30) && txt('color', 20))
+          ||
+          (isAdmin(fid) && !isSelf(mid)
+            && d().diff(resource.data).affectedKeys().hasOnly(['role'])
+            && d().role in ['admin', 'member']);
+        // 一般成員可自行離開；管理員可移除其他成員（不能移除自己，確保至少一位管理員）
+        allow delete: if (isSelf(mid) && resource.data.role == 'member')
+          || (isAdmin(fid) && !isSelf(mid));
+      }
+
+      // ----- 寵物 -----
+      match /pets/{petId} {
+        allow read: if isMember(fid);
+        allow create, update: if isMember(fid)
+          && d().keys().hasOnly(['name', 'species', 'breed', 'gender', 'birthday', 'weight', 'chip', 'neutered', 'color', 'notes',
+                                 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'])
+          && ((resource == null && createMeta()) || (resource != null && updateMeta()))
+          && reqTxt('name', 1, 30)
+          && d().species in ['狗', '貓', '兔', '鳥', '鼠', '其他']
+          && (d().get('gender', null) == null || d().gender in ['公', '母', '不明'])
+          && (d().get('neutered', null) == null || d().neutered in ['是', '否'])
+          && txt('breed', 40) && txt('birthday', 10) && num('weight') && txt('chip', 30)
+          && txt('color', 20) && txt('notes', 500);
+        // 刪除寵物（連同紀錄）僅限管理員
+        allow delete: if isAdmin(fid);
+      }
+
+      // ----- 醫療／健康紀錄 -----
+      match /healthRecords/{id} {
+        allow read: if isMember(fid);
+        allow create, update: if writeRecord(fid)
+          && d().keys().hasOnly(['petId', 'date', 'type', 'title', 'clinic', 'detail', 'medication', 'cost', 'weight', 'nextDate', 'by',
+                                 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'])
+          && reqTxt('date', 10, 10) && reqTxt('title', 1, 80) && txt('type', 20) && txt('clinic', 100)
+          && txt('detail', 1000) && txt('medication', 300) && num('cost') && num('weight') && txt('nextDate', 10);
+        allow delete: if isMember(fid);
+      }
+
+      // ----- 美容及照護紀錄 -----
+      match /careRecords/{id} {
+        allow read: if isMember(fid);
+        allow create, update: if writeRecord(fid)
+          && d().keys().hasOnly(['petId', 'date', 'type', 'shop', 'detail', 'cost', 'nextDate', 'by',
+                                 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'])
+          && reqTxt('date', 10, 10) && txt('type', 20) && txt('shop', 100) && txt('detail', 1000)
+          && num('cost') && txt('nextDate', 10);
+        allow delete: if isMember(fid);
+      }
+
+      // ----- 預約紀錄 -----
+      match /appointments/{id} {
+        allow read: if isMember(fid);
+        allow create, update: if writeRecord(fid)
+          && d().keys().hasOnly(['petId', 'datetime', 'service', 'status', 'place', 'addr', 'phone', 'notes', 'by',
+                                 'lat', 'lng', 'placeKey', 'placeType', 'online',
+                                 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'])
+          && reqTxt('datetime', 16, 16) && reqTxt('service', 1, 80) && reqTxt('place', 1, 120)
+          && d().status in ['pending', 'confirmed', 'done', 'cancelled']
+          && txt('addr', 200) && txt('phone', 30) && txt('notes', 500) && txt('placeKey', 200) && txt('placeType', 20)
+          && num('lat') && num('lng') && bool('online');
+        allow delete: if isMember(fid);
+      }
+
+      // ----- 提醒事項 -----
+      match /reminders/{id} {
+        allow read: if isMember(fid);
+        allow create, update: if isMember(fid) && petOk(fid)
+          && ((resource == null && createMeta()) || (resource != null && updateMeta()))
+          && d().keys().hasOnly(['petId', 'title', 'kind', 'due', 'repeat', 'done', 'notified', 'note',
+                                 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'])
+          && reqTxt('title', 1, 120) && reqTxt('due', 16, 16)
+          && d().get('kind', 'rem') in ['med', 'groom', 'rem']
+          && d().get('repeat', 'none') in ['none', 'daily', 'weekly', 'monthly', 'yearly']
+          && bool('done') && bool('notified') && txt('note', 500);
+        allow delete: if isMember(fid);
+      }
+
+      // ----- 用藥計畫 -----
+      match /medications/{planId} {
+        allow read: if isMember(fid);
+        allow create, update: if writeRecord(fid)
+          && d().keys().hasOnly(['petId', 'name', 'reason', 'dose', 'frequency', 'times', 'startDate', 'endDate', 'notes', 'by',
+                                 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'])
+          && reqTxt('name', 1, 60) && txt('reason', 100) && txt('dose', 60)
+          && d().frequency in ['daily1', 'daily2', 'daily3', 'weekly', 'prn']
+          && d().times is list && d().times.size() <= 6
+          && reqTxt('startDate', 10, 10) && txt('endDate', 10) && txt('notes', 500);
+        allow delete: if isMember(fid);
+      }
+
+      // ----- 實際用藥紀錄（歷史紀錄，只能新增） -----
+      match /medicationLogs/{logId} {
+        allow read: if isMember(fid);
+        allow create: if isMember(fid)
+          && d().keys().hasOnly(['petId', 'planId', 'medName', 'slotKey', 'scheduledAt', 'givenAt', 'dose', 'status',
+                                 'byUid', 'byName', 'note', 'createdAt'])
+          && d().byUid == request.auth.uid
+          && d().createdAt == request.time
+          && d().status in ['done', 'skipped']
+          && reqTxt('medName', 1, 60) && reqTxt('givenAt', 16, 16) && reqTxt('byName', 1, 30)
+          && txt('dose', 60) && txt('note', 300) && txt('scheduledAt', 16)
+          && d().petId is string && exists(/databases/$(database)/documents/families/$(fid)/pets/$(d().petId))
+          && d().planId is string && exists(/databases/$(database)/documents/families/$(fid)/medications/$(d().planId))
+          // 預定時段的紀錄 ID 固定為「計畫ID_時段」，同一時段只能有一筆
+          && (d().slotKey == null || (d().slotKey is string && logId == d().planId + '_' + d().slotKey));
+        allow update: if false;
+        // 撤銷紀錄：管理員或紀錄本人
+        allow delete: if isAdmin(fid) || (isMember(fid) && resource.data.byUid == request.auth.uid);
+      }
+
+      // ----- 家庭收藏地點 -----
+      match /favorites/{placeId} {
+        allow read: if isMember(fid);
+        allow create, update: if isMember(fid)
+          && ((resource == null && createMeta()) || (resource != null && updateMeta()))
+          && d().keys().size() <= 40
+          && reqTxt('name', 1, 120) && txt('cat', 20) && txt('addr', 200) && txt('phone', 40);
+        allow delete: if isMember(fid);
+      }
+
+      // ----- 共同管理動態（只能新增，不可竄改） -----
+      match /activity/{id} {
+        allow read: if isMember(fid);
+        allow create: if isMember(fid)
+          && d().keys().hasOnly(['userId', 'text', 'ts'])
+          && d().userId == request.auth.uid
+          && d().ts == request.time
+          && reqTxt('text', 1, 300);
+        allow update, delete: if false;
+      }
+
+      // ----- 本機資料匯入紀錄（防止重複匯入） -----
+      match /imports/{key} {
+        allow read: if isMember(fid);
+        allow create: if isAdmin(fid)
+          && d().keys().hasOnly(['createdBy', 'createdAt', 'count'])
+          && d().createdBy == request.auth.uid
+          && d().createdAt == request.time
+          && d().count is int;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

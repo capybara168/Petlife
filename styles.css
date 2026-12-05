@@ -522,3 +522,21 @@ dialog::backdrop { background: rgba(15,25,18,.45); }
   .filters .select { min-height: 40px; font-size: 14px; }
   .em-btns .btn { min-height: 44px; flex: 1; }
 }
+
+/* ===== Firebase 雲端整合：模式提示、同步狀態、用藥管理 ===== */
+.mode-note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; line-height: 1.5; padding: 8px 10px; margin-bottom: 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
+.mode-note span { flex: 1; min-width: 160px; }
+.mode-note.warn { background: var(--accent-2); border-color: transparent; color: var(--text); }
+.or-line { display: flex; align-items: center; gap: 10px; margin: 16px 0 4px; color: var(--muted); font-size: 12px; }
+.or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.sync-line { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; margin-top: 2px; }
+.sync-line::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.sync-line.ok::before { background: var(--primary); }
+.sync-line.wait::before { background: var(--blue); animation: pulse 1.2s ease-in-out infinite; }
+.sync-line.warn::before { background: var(--accent); }
+.sync-line.err::before { background: var(--danger); }
+.sync-pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.18); color: #fff; white-space: nowrap; }
+.sync-pill.warn, .sync-pill.err { background: #fff3e0; color: #a15c13; }
+.sync-pill.err { background: var(--danger-2); color: var(--danger); }
+.med-time { font-family: Consolas, monospace; font-weight: 700; font-size: 15px; color: var(--primary-d); min-width: 48px; }
+@media (max-width: 520px) { .sync-pill { font-size: 11px; padding: 2px 8px; } }
