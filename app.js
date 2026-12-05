@@ -460,6 +460,15 @@ function viewCloudAuth() {
   const st = Cloud?.state || 'init';
   const foot = `<div class="small muted" style="margin-top:16px">帳號由 <b>Firebase Authentication</b> 驗證，資料儲存在 <b>Cloud Firestore</b>；本系統不會自行保存你的密碼。</div>
     <button class="btn ghost sm block" style="margin-top:8px" data-act="use-local">改用本機示範模式（不需帳號）</button>`;
+  if (cloudBootError === 'FILE') {
+    return authShell(`<h3 class="ih">${ic('info', 18)}請用網址開啟網站</h3>
+      <p class="small">你目前是直接開啟電腦裡的 index.html 檔案（網址以 <code>file://</code> 開頭）。瀏覽器基於安全考量會封鎖這種方式載入 Firebase，因此無法登入雲端帳號。</p>
+      <ul class="small" style="padding-left:18px;margin:6px 0">
+        <li>線上版：<a href="https://capybara168.github.io/Petlife/">capybara168.github.io/Petlife</a></li>
+        <li>本機測試：在專案資料夾的 <b>start-local.ps1</b> 按右鍵 →「用 PowerShell 執行」，再開啟 <code>http://localhost:8080</code></li>
+      </ul>
+      <div class="row" style="margin-top:10px"><a class="btn primary" href="https://capybara168.github.io/Petlife/">開啟線上版</a><button class="btn" data-act="use-local">改用本機示範模式</button></div>`);
+  }
   if (cloudBootError) {
     return authShell(`<h3 class="ih">${ic('alert', 18)}無法連線到 Firebase</h3><p class="small">${esc(cloudBootError)}</p>
       <div class="row"><button class="btn primary" data-act="reload">重新整理</button><button class="btn" data-act="use-local">改用本機示範模式</button></div>`);
@@ -2591,6 +2600,8 @@ if (!isCloud()) { // 本機示範用：網址加上 ?as=m1 可直接以該成員
 }
 /* 雲端模式：載入 cloud.js（Firebase SDK 由 gstatic CDN 以 ES Module 載入，不需建置工具） */
 async function bootCloud() {
+  // 直接點兩下開啟 index.html（file://）時，瀏覽器會封鎖 JavaScript 模組，Firebase 登入也無法運作
+  if (location.protocol === 'file:') { cloudBootError = 'FILE'; render(); return; }
   try {
     const mod = await import('./cloud.js');
     Cloud = mod.createCloud(FB_CFG, {

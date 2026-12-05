@@ -33,9 +33,14 @@
 | `firebase-config.js` | Firebase Web App 設定（公開識別碼） |
 | `firestore.rules` | Firestore Security Rules（請貼到 Firebase Console 發布） |
 | `config.js` | Google Maps API 金鑰設定 |
+| `start-local.ps1` | 本機測試用網頁伺服器（Windows，不需安裝任何軟體） |
 | `docs/FIREBASE_SETUP.md` | Firebase Console 設定步驟 |
 | `docs/ARCHITECTURE.md` | 系統架構、資料庫結構、資料流程、完成度、評審 Q&A |
 | `docs/TESTING.md` | 測試紀錄與手動測試流程 |
+
+## 在本機測試
+請勿直接點兩下開啟 `index.html`（`file://` 會被瀏覽器封鎖 JavaScript 模組，Firebase 無法登入）。
+在 `start-local.ps1` 按右鍵 →「用 PowerShell 執行」，會自動開啟 `http://localhost:8080`；關閉視窗即停止。
 
 ## Firebase 設定
 請依照 [docs/FIREBASE_SETUP.md](docs/FIREBASE_SETUP.md)：填入 `firebase-config.js`、發布 `firestore.rules`、在 Authentication 授權網域加入 `capybara168.github.io`。
