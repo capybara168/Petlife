@@ -185,6 +185,7 @@ export function createCloud(config, hooks) {
     setState('loading', { error: '' });
     userUnsub = onSnapshot(doc(fs, 'users', user.uid), async (snap) => {
       if (!snap.exists()) {
+        if (C.registering) return; // 註冊流程會自行建立個人資料，避免同時寫入兩次
         // 註冊流程中斷（例如網路中斷）時補建個人資料
         try { await createProfile(user, user.displayName || user.email.split('@')[0]); } catch (e) { setState('error', { error: friendly(e) }); }
         return;
@@ -201,7 +202,9 @@ export function createCloud(config, hooks) {
   function watchMembership(fid) {
     C.familyId = fid; setState('loading');
     // 以 Firestore 中的 members/{uid} 判斷是否為家庭成員（不信任前端傳入的 familyId）
-    memberUnsub = onSnapshot(doc(fs, 'families', fid, 'members', C.uid), (snap) => {
+    memberUnsub = onSnapshot(doc(fs, 'families', fid, 'members', C.uid), { includeMetadataChanges: true }, (snap) => {
+      // 本機尚未經伺服器確認的刪除（可能會被安全規則拒絕並復原）先不處理，等伺服器結果
+      if (!snap.exists() && snap.metadata.hasPendingWrites) return;
       if (!snap.exists()) {
         detachFamily();
         setState('noFamily', { notice: '你目前不屬於任何家庭（可能已被管理員移出），請建立或加入家庭。' });
@@ -364,10 +367,13 @@ export function createCloud(config, hooks) {
     await setDoc(doc(fs, 'users', user.uid), { displayName: name.slice(0, 30), email: user.email, familyId: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
   }
   async function register(name, email, password) {
-    const cred = await createUserWithEmailAndPassword(auth, email, password);
-    try { await updateProfile(cred.user, { displayName: name }); } catch (e) { /* 非必要 */ }
-    await createProfile(cred.user, name);
-    return cred.user;
+    C.registering = true;
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      try { await updateProfile(cred.user, { displayName: name }); } catch (e) { /* 非必要 */ }
+      await createProfile(cred.user, name);
+      return cred.user;
+    } finally { C.registering = false; }
   }
   const login = (email, password) => signInWithEmailAndPassword(auth, email, password);
   const logout = () => signOut(auth);
