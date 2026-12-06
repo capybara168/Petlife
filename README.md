@@ -39,7 +39,7 @@
 | `docs/TESTING.md` | 測試紀錄與手動測試流程 |
 
 ## 在本機測試
-請勿直接點兩下開啟 `index.html`（`file://` 會被瀏覽器封鎖 JavaScript 模組，Firebase 無法登入）。
+也可以直接點兩下開啟 `index.html`（`file://`）使用，需連上網路以載入 Firebase。
 在 `start-local.ps1` 按右鍵 →「用 PowerShell 執行」，會自動開啟 `http://localhost:8080`；關閉視窗即停止。
 
 ## Firebase 設定

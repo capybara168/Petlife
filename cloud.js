@@ -1,7 +1,9 @@
 /* =====================================================================
  * PetLife+ 雲端資料層（Firebase Authentication + Cloud Firestore）
  * ---------------------------------------------------------------------
- * 由 app.js 以 dynamic import() 載入（僅在 firebase-config.js 已設定時）。
+ * 由 app.js 以一般 <script> 動態載入（僅在 firebase-config.js 已設定時）。
+ * 刻意不用 ES Module：直接點兩下開啟 index.html（file://）時瀏覽器會封鎖本機模組檔，
+ * 但一般 script 內的 import() 仍可從 gstatic CDN 載入 Firebase SDK。
  *
  * Firestore 結構（家庭為安全邊界，所有寵物資料都放在家庭底下）：
  *   users/{uid}                         個人資料、目前所屬家庭 familyId
@@ -26,10 +28,11 @@
  *   並自動加上 createdBy / createdAt / updatedBy / updatedAt（伺服器時間）。
  *   寫入失敗時回復成伺服器資料，並回傳 false（不會顯示儲存成功）。
  * ===================================================================== */
+window.PetLifeCloudReady = (async () => {
 const V = '12.6.0';
 const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
 const {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   updateProfile, signOut, sendPasswordResetEmail,
 } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
 const {
@@ -100,13 +103,13 @@ function mergeInto(arr, items) {
   });
   arr.length = 0; arr.push(...next);
 }
-export function randomCode(n = 8) {
+function randomCode(n = 8) {
   const a = new Uint32Array(n); crypto.getRandomValues(a);
   return Array.from(a, (x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
 }
 
 /* ---------- 錯誤訊息（中文） ---------- */
-export function friendly(err) {
+function friendly(err) {
   const c = err?.code || '';
   const map = {
     'auth/invalid-credential': '電子郵件或密碼錯誤',
@@ -141,9 +144,10 @@ class AppError extends Error { constructor(msg, extra = {}) { super(msg); this.a
  * 建立雲端服務
  * hooks: getDb() / render() / toast(msg, cls) / onRemoteActivity(entry)
  * ===================================================================== */
-export function createCloud(config, hooks) {
+function createCloud(config, hooks) {
   const app = initializeApp(config);
-  const auth = getAuth(app);
+  // 只用電子郵件／密碼登入，不載入 popup/redirect 模組（它需要 http(s)，在 file:// 會卡住）
+  const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
   const fs = initializeFirestore(app, {}); // 記憶體快取：共用電腦登出後不會在硬碟留下資料
   const C = {
     state: 'init',          // init | signedOut | noFamily | loading | ready | error
@@ -533,3 +537,6 @@ export function createCloud(config, hooks) {
   });
   return C;
 }
+
+return { createCloud, randomCode, friendly };
+})();
