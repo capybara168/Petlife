@@ -1209,23 +1209,7 @@ VIEWS.family = () => {
         ${inviteCard}
       </div>
       <div class="card">
-        <div class="card-h"><h3 class="ih">${ic('sync', 18)}資訊即時同步${isCloud() ? '' : '（示範）'}</h3></div>
-        ${isCloud() ? `<ol class="small" style="margin:0;padding-left:18px">
-          <li>在另一個瀏覽器（或無痕視窗）以另一個帳號登入，並用邀請碼加入此家庭。</li>
-          <li>任一方新增寵物、醫療紀錄、完成餵藥或預約，另一方的畫面會<b>即時更新</b>並跳出通知。</li>
-          <li>資料存放在 Cloud Firestore，透過 onSnapshot 即時監聽；權限由 Security Rules 依家庭成員身分把關。</li>
-        </ol>
-        <div class="muted small" style="margin-top:8px">目前狀態：${esc(Cloud?.syncStatus().text || '')}</div>`
-        : `<ol class="small" style="margin:0;padding-left:18px">
-          <li>在新分頁開啟本網站（<a href="${esc(location.href.split('#')[0])}#/home" target="_blank">點我開新分頁</a>）。</li>
-          <li>在新分頁右上角切換成另一位家人。</li>
-          <li>任一分頁新增紀錄、完成餵藥打卡或預約，另一分頁會<b>即時同步</b>並跳出通知。</li>
-        </ol>
-        <div class="muted small" style="margin-top:8px">本機示範模式以瀏覽器儲存事件模擬同步；設定 Firebase 後可使用雲端模式跨裝置同步。</div>`}
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-h"><h3>家庭成員（${f.members.length}）</h3></div>
+        <div class="card-h"><h3 class="ih">${ic('users', 18)}家庭成員（${f.members.length}）</h3></div>
       <div class="list">${f.members.map((m) => `<div class="li">
         ${memberAvatar(m, 'lg')}
         <div class="main-txt"><div class="t">${esc(m.name)} ${m.id === meId() ? '<span class="tag green">你</span>' : ''} ${m.role === '管理員' ? `<span class="tag orange">${ic('crown', 12)}管理員</span>` : ''}</div>
@@ -1233,6 +1217,7 @@ VIEWS.family = () => {
         ${m.id !== meId() && !isCloud() ? `<button class="btn sm" data-act="switch-user" data-id="${m.id}">切換身分</button>` : ''}
         ${isAdmin() || m.id === meId() ? `<button class="btn sm ghost" data-act="edit-member" data-id="${m.id}">編輯</button>` : ''}
       </div>`).join('')}</div>
+      </div>
     </div>
     <div class="card">
       <div class="card-h"><h3 class="ih">${ic('history', 18)}共同管理動態</h3><span class="spacer"></span>
@@ -1260,21 +1245,21 @@ VIEWS.me = () => {
       <a class="card li clickable me-link" href="#/meds" style="--cc:#E98282"><span class="me-i">${ic('pill', 20)}</span><div class="main-txt"><div class="t">用藥管理</div><div class="s">${medSlots(localDate(new Date())).filter((s) => !s.log).length} 個今日待完成時段</div></div>${ic('chevronRight', 18)}</a>
       <a class="card li clickable me-link" href="#/appointments" style="--cc:#76A9D4"><span class="me-i">${ic('calendar', 20)}</span><div class="main-txt"><div class="t">我的預約</div><div class="s">${db.appointments.filter((a) => ['pending', 'confirmed'].includes(a.status) && toDate(a.datetime) >= new Date()).length} 個即將到來</div></div>${ic('chevronRight', 18)}</a>
       <a class="card li clickable me-link" href="#/map" data-act="open-favs" style="--cc:#E4A6B8"><span class="me-i">${ic('heart', 20)}</span><div class="main-txt"><div class="t">家庭收藏地點</div><div class="s">${db.favorites.length} 個地點</div></div>${ic('chevronRight', 18)}</a>
-      <a class="card li clickable me-link" href="#/settings" style="--cc:#79B99A"><span class="me-i">${ic('settings', 20)}</span><div class="main-txt"><div class="t">系統設定</div><div class="s">地圖金鑰、通知、資料備份</div></div>${ic('chevronRight', 18)}</a>
+      <a class="card li clickable me-link" href="#/settings" style="--cc:#79B99A"><span class="me-i">${ic('settings', 20)}</span><div class="main-txt"><div class="t">系統設定</div><div class="s">地圖、通知、帳號、資料備份</div></div>${ic('chevronRight', 18)}</a>
       <button class="card li clickable me-link" data-act="logout" style="--cc:#E98282;text-align:left;font:inherit;color:inherit"><span class="me-i">${ic('logout', 20)}</span><div class="main-txt"><div class="t">登出</div><div class="s">${isCloud() ? esc(Cloud?.user?.email || '') : '切換其他帳號'}</div></div>${ic('chevronRight', 18)}</button>
     </div>
   </div>`;
 };
 const getKey = () => store.get('petlife.gkey') || CFG.GOOGLE_MAPS_API_KEY || '';
 VIEWS.settings = () => {
-  const key = getKey(); const fromCfg = !store.get('petlife.gkey') && CFG.GOOGLE_MAPS_API_KEY;
+  const key = getKey();
   return `<div class="stack" style="max-width:800px">
   <div class="card">
-    <div class="card-h"><h3 class="ih">${ic('map', 18)}地圖服務（Google Maps API）</h3><span class="spacer"></span>${key && !gmFailed ? '<span class="provider g">Google Maps 已啟用</span>' : '<span class="provider o">使用 OpenStreetMap</span>'}</div>
-    <div class="small muted" style="margin-bottom:8px">需啟用 <b>Maps JavaScript API</b>、<b>Places API (New)</b>、<b>Directions API</b>、<b>Geocoding API</b>。啟用後可顯示 Google 店家評價、營業時間與路線規劃。${fromCfg ? '目前金鑰來自 config.js。' : ''}</div>
+    <div class="card-h"><h3 class="ih">${ic('map', 18)}地圖服務</h3><span class="spacer"></span>${key && !gmFailed ? '<span class="provider g">Google Maps 已啟用</span>' : '<span class="provider o">使用 OpenStreetMap</span>'}</div>
+    <div class="small muted" style="margin-bottom:8px">輸入 Google Maps 金鑰後，可顯示店家評價、營業時間與路線規劃。</div>
     <div class="row"><input class="input" id="gkey" style="flex:1;font-family:Consolas,monospace" placeholder="AIza..." value="${esc(store.get('petlife.gkey') || '')}">
       <button class="btn primary" data-act="save-key">儲存並套用</button>${store.get('petlife.gkey') ? '<button class="btn ghost danger" data-act="clear-key">清除</button>' : ''}</div>
-    ${gmFailed ? '<div class="small" style="color:var(--danger);margin-top:6px">上次載入 Google Maps 失敗（金鑰無效、未啟用 API 或未開帳單），已暫時改用 OpenStreetMap。</div>' : ''}
+    ${gmFailed ? '<div class="small" style="color:var(--danger);margin-top:6px">Google Maps 載入失敗，已暫時改用 OpenStreetMap。</div>' : ''}
   </div>
   <div class="card">
     <div class="card-h"><h3 class="ih">${ic('bell', 18)}通知</h3></div>
@@ -1282,14 +1267,6 @@ VIEWS.settings = () => {
       <button class="btn" data-act="notif-perm">要求權限</button><button class="btn" data-act="test-notif">測試通知</button></div>
   </div>
   ${accountCard()}
-  <div class="card">
-    <div class="card-h"><h3 class="ih">${ic('database', 18)}資料儲存位置</h3><span class="spacer"></span><span class="provider ${isCloud() ? 'g' : 'o'}">${isCloud() ? '雲端模式' : '本機示範模式'}</span></div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>功能</th><th>儲存位置</th></tr></thead><tbody>
-      ${[['寵物檔案、醫療紀錄、美容照護、預約、提醒事項', 1], ['用藥計畫、用藥歷史紀錄', 1], ['家庭群組、成員與角色、共同管理動態、家庭收藏地點', 1]].map(([k]) => `<tr><td>${k}</td><td>${isCloud() ? '<span class="tag blue">Cloud Firestore</span>' : '<span class="tag">此瀏覽器 localStorage</span>'}</td></tr>`).join('')}
-      <tr><td>帳號與密碼</td><td>${isCloud() ? '<span class="tag blue">Firebase Authentication</span>（本系統不保存密碼）' : '<span class="tag">示範帳號（無真實密碼）</span>'}</td></tr>
-      <tr><td>站內通知紀錄、Google Maps 金鑰、地圖搜尋結果</td><td><span class="tag">此瀏覽器（不上傳）</span></td></tr>
-    </tbody></table></div>
-  </div>
   ${isCloud() ? migrateCard() : ''}
   <div class="card">
     <div class="card-h"><h3 class="ih">${ic('download', 18)}資料備份</h3></div>
@@ -1298,35 +1275,22 @@ VIEWS.settings = () => {
       ${isCloud() ? '' : `<label class="btn">${ic('upload', 16)}匯入備份<input type="file" accept=".json,application/json" id="import-file" hidden></label>
       <button class="btn danger" data-act="reset">${ic('rotate', 16)}重設為示範資料</button>`}
     </div>
-    ${isCloud() ? '<div class="small muted" style="margin-top:6px">匯出目前家庭的雲端資料（JSON）。雲端模式不提供直接覆蓋匯入，以免覆蓋其他家人的資料；本機資料請使用上方的「移轉到雲端」。</div>' : ''}
-  </div>
-  <div class="card">
-    <div class="card-h"><h3 class="ih">${ic('grid', 18)}系統架構對照（專題規格 → 網頁版）</h3></div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>專題規格</th><th>網頁版實作</th></tr></thead><tbody>
-      <tr><td>前端：Flutter / Android Studio</td><td>HTML + CSS + JavaScript（RWD，手機版底部導覽：首頁／地圖／通知／我的），部署於 GitHub Pages</td></tr>
-      <tr><td>後端／資料庫：Firebase</td><td>Firebase Authentication（電子郵件／密碼）＋ Cloud Firestore（家庭為單位的資料隔離、Security Rules 權限控管、onSnapshot 即時同步、Transaction 防止重複餵藥紀錄）；未設定時以 localStorage 本機示範</td></tr>
-      <tr><td>地圖服務：Google Maps API</td><td>Maps JavaScript API、Places API (New) 文字搜尋、Directions 路線規劃、Google Maps 導航連結；無金鑰時以 OpenStreetMap 備援</td></tr>
-      <tr><td>通知：Firebase Cloud Messaging</td><td>瀏覽器 Notification API + 站內提醒排程（尚未串接 FCM）</td></tr>
-      <tr><td>家庭共同管理</td><td>8 碼隨機邀請碼（7 天有效、管理員可停用）、管理員／成員權限、動態紀錄、跨帳號即時同步</td></tr>
-    </tbody></table></div>
+    ${isCloud() ? '<div class="small muted" style="margin-top:6px">匯出目前家庭的資料備份。為避免覆蓋其他家人的資料，雲端帳號不提供匯入。</div>' : ''}
   </div>
 </div>`;
 };
 function accountCard() {
   if (!isCloud()) {
-    return `<div class="card"><div class="card-h"><h3 class="ih">${ic('user', 18)}帳號與雲端</h3></div>
-      <div class="small">目前為<b>本機示範模式</b>：資料只存在此瀏覽器的 localStorage，不會上傳。</div>
-      ${FB_CONFIGURED ? `<div class="row" style="margin-top:10px"><button class="btn primary" data-act="use-cloud">${ic('database', 16)}切換到雲端模式（Firebase 帳號）</button></div>
-        <div class="small muted" style="margin-top:6px">切換不會刪除本機資料；登入雲端並建立家庭後，可在設定頁把本機資料移轉到雲端。</div>`
-        : '<div class="small muted" style="margin-top:6px">尚未在 firebase-config.js 填入 Firebase 設定，因此無法使用雲端模式。</div>'}</div>`;
+    return `<div class="card"><div class="card-h"><h3 class="ih">${ic('user', 18)}帳號</h3></div>
+      <div class="small">目前為<b>本機示範模式</b>：資料只儲存在這台裝置上。</div>
+      ${FB_CONFIGURED ? `<div class="row" style="margin-top:10px"><button class="btn primary" data-act="use-cloud">${ic('database', 16)}登入雲端帳號</button></div>
+        <div class="small muted" style="margin-top:6px">登入後可與家人跨裝置同步，本機資料不會被刪除。</div>` : ''}</div>`;
   }
   const s = Cloud.syncStatus();
-  return `<div class="card"><div class="card-h"><h3 class="ih">${ic('user', 18)}帳號與雲端</h3><span class="spacer"></span><span class="sync-line ${s.cls}">${esc(s.text)}</span></div>
+  return `<div class="card"><div class="card-h"><h3 class="ih">${ic('user', 18)}帳號</h3><span class="spacer"></span><span class="sync-line ${s.cls}">${esc(s.text)}</span></div>
     <div class="grid g2" style="gap:4px 18px">
       <div><span class="muted small">登入帳號</span><div>${esc(Cloud.user?.email || '')}</div></div>
-      <div><span class="muted small">使用者 UID</span><div style="font-family:Consolas,monospace;font-size:13px;word-break:break-all">${esc(Cloud.uid || '')}</div></div>
-      <div><span class="muted small">Firebase 專案</span><div>${esc(FB_CFG.projectId)}</div></div>
-      <div><span class="muted small">家庭 ID ／ 角色</span><div style="font-family:Consolas,monospace;font-size:13px;word-break:break-all">${esc(db.family.id)}・${isAdmin() ? '管理員' : '成員'}</div></div>
+      <div><span class="muted small">家庭／角色</span><div>${esc(db.family.name)}・${isAdmin() ? '管理員' : '成員'}</div></div>
     </div>
     ${Cloud.lastWriteError ? `<div class="small" style="color:var(--danger);margin-top:8px">上次儲存失敗：${esc(Cloud.lastWriteError)}</div>` : ''}
     <div class="row" style="margin-top:10px"><button class="btn" data-act="logout">${ic('logout', 16)}登出</button><button class="btn ghost" data-act="use-local">改用本機示範模式</button></div></div>`;
@@ -1340,7 +1304,7 @@ function migrateCard() {
       <div class="small">此瀏覽器的本機資料：${esc(d.family?.name || '')}・${n.pets} 隻寵物、${n.rec} 筆紀錄（醫療／美容／預約／提醒／用藥計畫）、${n.fav} 個收藏地點。</div>
       <ul class="small muted" style="margin:6px 0;padding-left:18px">
         <li>資料會<b>新增</b>到目前的家庭「${esc(db.family.name)}」，不會覆蓋家庭中既有的資料。</li>
-        <li>同一份本機資料只能匯入同一個家庭一次（伺服器端檢查），不會重複匯入。</li>
+        <li>同一份本機資料只能匯入同一個家庭一次，不會重複匯入。</li>
         <li>紀錄者會標示為你；本機的示範帳號、密碼、通知紀錄與用藥紀錄不會上傳。</li>
         <li>匯入後本機資料<b>仍保留</b>，不會被清除。</li>
       </ul>
